@@ -12,7 +12,6 @@
     import Archive from 'carbon-icons-svelte/lib/Archive.svelte';
     import BookOpen from 'carbon-icons-svelte/lib/Book.svelte';
     import Document from 'carbon-icons-svelte/lib/Document.svelte';
-    import Eye from 'carbon-icons-svelte/lib/View.svelte';
     import Plus from 'carbon-icons-svelte/lib/Add.svelte';
     import Palette from 'carbon-icons-svelte/lib/PaintBrush.svelte';
     import Activity from 'carbon-icons-svelte/lib/Activity.svelte';
@@ -60,8 +59,6 @@
     const projectContext = $derived(page.props.projectContext);
     let expandedProjectId = $state<string | null>(null);
     let projectAccordionInitialized = $state(false);
-    const savedViews = $derived(page.props.savedViews ?? []);
-    const activeSavedViewId = $derived(new URL(page.url, 'http://localhost').searchParams.get('view'));
     const storedSidebarWidth = typeof window !== 'undefined' ? Number(window.localStorage.getItem('ithub-sidebar-width')) : NaN;
     const initialSidebarWidth = Number.isFinite(storedSidebarWidth) ? Math.max(64, storedSidebarWidth) : 304;
     let sidebarWidth = $state(initialSidebarWidth);
@@ -399,25 +396,6 @@
                             </section>
                         {/if}
                     </nav>
-
-                    {#if projectContext.active && savedViews.length > 0}
-                        <div class="mt-4">
-                            <p class="px-2 pb-1.5 text-xs font-medium text-muted-foreground">Saved View</p>
-                            <nav class="grid gap-0.5" aria-label="Saved View">
-                                {#each savedViews as view (view.id)}
-                                    <Link
-                                        href={toUrl(TaskController.index({ workspace: projectContext.active.workspace_id, project: projectContext.active.id }, { query: { ...view.filters, view: view.id } }))}
-                                        class="flex min-h-11 items-center gap-3 rounded-md px-2.5 text-sm hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring {activeSavedViewId === view.id ? 'bg-sidebar-accent font-medium' : 'text-muted-foreground'}"
-                                        aria-current={activeSavedViewId === view.id ? 'page' : undefined}
-                                        onclick={closeMobileNavigation}
-                                    >
-                                        <Eye class="size-4 shrink-0" aria-hidden="true" />
-                                        <span class="min-w-0 truncate" title={view.name}>{view.name}</span>
-                                    </Link>
-                                {/each}
-                            </nav>
-                        </div>
-                    {/if}
 
                 {/if}
             </div>
