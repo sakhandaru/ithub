@@ -3,6 +3,7 @@
 use App\Actions\Workspaces\CreateWorkspace;
 use App\Enums\SystemRole;
 use App\Models\User;
+use App\Models\WorkspaceMembership;
 use Illuminate\Support\Facades\Notification;
 
 test('only admins can access global management areas', function (): void {
@@ -87,11 +88,27 @@ test('admins cannot deactivate themselves or the last active admin', function ()
         ->assertSessionHasErrors('is_active');
 });
 
+test('activating a pending user adds them to the primary workspace', function (): void {
+    $admin = User::factory()->create(['system_role' => SystemRole::Admin]);
+    $workspace = app(CreateWorkspace::class)->handle($admin, 'Engineering', 'Asia/Jakarta');
+    $user = User::factory()->create(['is_active' => false]);
+
+    $this->actingAs($admin)->patch(route('admin.users.status.update', $user), ['is_active' => true])
+        ->assertRedirect();
+
+    expect($user->fresh()->is_active)->toBeTrue();
+    expect(WorkspaceMembership::query()
+        ->where('workspace_id', $workspace->id)
+        ->where('user_id', $user->id)
+        ->where('role', 'member')
+        ->exists())->toBeTrue();
+});
+
 test('inactive users cannot log in', function (): void {
     $user = User::factory()->create(['is_active' => false]);
 
-    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
-        ->assertSessionHasErrors('email');
+    $this->post(route('login.store'), ['username' => $user->email, 'password' => 'password'])
+        ->assertSessionHasErrors('username');
 
     expect(auth()->check())->toBeFalse();
 });
@@ -111,5 +128,5 @@ test('admin user management paginates users', function (): void {
 test('example', function () {
     $response = $this->get('/');
 
-    $response->assertStatus(200);
+    $response->assertRedirect(route('login'));
 });
