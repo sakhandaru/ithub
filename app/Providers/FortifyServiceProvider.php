@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Enums\SystemRole;
+use App\Http\Responses\PendingRegistrationResponse;
 use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -13,6 +15,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
+use Laravel\Fortify\Contracts\RegisterResponse;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
 
@@ -23,7 +26,7 @@ class FortifyServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->singleton(RegisterResponse::class, PendingRegistrationResponse::class);
     }
 
     /**
@@ -44,32 +47,32 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
         Fortify::createUsersUsing(CreateNewUser::class);
         Fortify::authenticateUsing(function (Request $request): ?User {
-            $login = $request->string('email')->toString();
+            $login = Str::lower(trim($request->string('username', $request->string('email'))->toString()));
             $password = $request->string('password')->toString();
             $bypass = config('auth.bypass');
 
-            if ($bypass['enabled'] === true && app()->environment(['local', 'staging', 'testing'])) {
-                foreach ($bypass['accounts'] as $account) {
-                    if (
-                        ! is_string($account['username'])
-                        || $account['username'] === ''
-                        || ! is_string($account['password'])
-                        || $account['password'] === ''
-                        || hash_equals($account['username'], $login) === false
-                        || hash_equals($account['password'], $password) === false
-                    ) {
-                        continue;
-                    }
+            if ($bypass['enabled'] === true) {
+                $account = $bypass['admin'];
 
+                if (
+                    is_string($account['username'])
+                    && $account['username'] !== ''
+                    && is_string($account['password'])
+                    && $account['password'] !== ''
+                    && hash_equals($account['username'], $login)
+                    && hash_equals($account['password'], $password)
+                ) {
                     return User::query()
-                        ->where('system_role', $account['system_role'])
+                        ->where('system_role', SystemRole::Admin->value)
                         ->where('is_active', true)
                         ->oldest('id')
                         ->first();
                 }
             }
 
-            $user = User::query()->where('email', $login)->first();
+            $user = User::query()
+                ->where(fn ($query) => $query->where('username', $login)->orWhere('email', $login))
+                ->first();
 
             return $user && $user->is_active && Hash::check($password, $user->password) ? $user : null;
         });

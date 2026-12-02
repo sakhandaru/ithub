@@ -1,6 +1,5 @@
 <?php
 
-use App\Enums\SystemRole;
 use App\Models\User;
 
 return [
@@ -127,17 +126,9 @@ return [
 
     'bypass' => [
         'enabled' => env('AUTH_BYPASS_ENABLED', false),
-        'accounts' => [
-            'admin' => [
-                'username' => env('AUTH_BYPASS_USERNAME', env('AUTH_BYPASS_EMAIL')),
-                'password' => env('AUTH_BYPASS_PASSWORD'),
-                'system_role' => SystemRole::Admin->value,
-            ],
-            'user' => [
-                'username' => env('AUTH_BYPASS_USER_USERNAME'),
-                'password' => env('AUTH_BYPASS_USER_PASSWORD'),
-                'system_role' => SystemRole::User->value,
-            ],
+        'admin' => [
+            'username' => env('AUTH_BYPASS_USERNAME', env('AUTH_BYPASS_EMAIL')),
+            'password' => env('AUTH_BYPASS_PASSWORD'),
         ],
     ],
 

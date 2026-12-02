@@ -6,7 +6,7 @@
 </script>
 
 <script lang="ts">
-    import { Form } from '@inertiajs/svelte';
+    import { Form, Link } from '@inertiajs/svelte';
     import AppHead from '@/components/AppHead.svelte';
     import InputError from '@/components/InputError.svelte';
     import PasswordInput from '@/components/PasswordInput.svelte';
@@ -16,9 +16,9 @@
     import { Input } from '@/components/ui/input';
     import { Label } from '@/components/ui/label';
     import { Spinner } from '@/components/ui/spinner';
-    import { redirect as googleRedirect } from '@/routes/auth/google';
     import { store } from '@/routes/login';
     import { request } from '@/routes/password';
+    import { register } from '@/routes';
     import PasskeyVerify from '@/components/PasskeyVerify.svelte';
 
     let {
@@ -40,14 +40,6 @@
 
 <PasskeyVerify />
 
-<a
-    href={googleRedirect.url()}
-    class="mb-5 flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-border bg-background px-4 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
->
-    <span aria-hidden="true" class="grid size-5 place-items-center rounded-sm border border-border text-xs font-semibold">G</span>
-    Lanjutkan dengan Google
-</a>
-
 <Form
     {...store.form()}
     resetOnSuccess={['password']}
@@ -56,16 +48,16 @@
     {#snippet children({ errors, processing })}
         <div class="grid gap-6">
             <div class="grid gap-2">
-                <Label for="email">Email atau username</Label>
+                <Label for="username">Username atau email</Label>
                 <Input
-                    id="email"
+                    id="username"
                     type="text"
-                    name="email"
+                    name="username"
                     required
                     autocomplete="username"
-                    placeholder="email@example.com atau username"
+                    placeholder="username atau email"
                 />
-                <InputError message={errors.email} />
+                <InputError message={errors.username ?? errors.email} />
             </div>
 
             <div class="grid gap-2">
@@ -105,6 +97,9 @@
             </Button>
         </div>
 
-        <p class="text-center text-sm text-muted-foreground">Akses aplikasi diberikan oleh Admin.</p>
+        <p class="text-center text-sm text-muted-foreground">
+            Belum punya akun?
+            <Link href={register()} class="font-medium underline underline-offset-4">Daftar</Link>
+        </p>
     {/snippet}
 </Form>

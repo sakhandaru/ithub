@@ -20,8 +20,9 @@ use Laravel\Fortify\PasskeyAuthenticatable;
 /**
  * @property int $id
  * @property string $name
+ * @property string|null $username
  * @property string|null $avatar
- * @property string $email
+ * @property string|null $email
  * @property string|null $google_id
  * @property SystemRole $system_role
  * @property bool $is_active
@@ -36,7 +37,7 @@ use Laravel\Fortify\PasskeyAuthenticatable;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'avatar', 'email', 'google_id', 'password', 'system_role', 'is_active'])]
+#[Fillable(['name', 'username', 'avatar', 'email', 'google_id', 'password', 'system_role', 'is_active'])]
 #[Hidden(['password', 'google_id', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {

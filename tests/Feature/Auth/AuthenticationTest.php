@@ -14,7 +14,7 @@ test('users can authenticate using the login screen', function () {
     $user = User::factory()->create();
 
     $response = $this->post(route('login.store'), [
-        'email' => $user->email,
+        'username' => $user->email,
         'password' => 'password',
     ]);
 
@@ -26,17 +26,11 @@ test('the configured local bypass signs in as the first active admin', function 
     $admin = User::factory()->create(['system_role' => SystemRole::Admin]);
     config()->set([
         'auth.bypass.enabled' => true,
-        'auth.bypass.accounts' => [
-            'admin' => [
-                'username' => 'sakhandaru',
-                'password' => 'sakhandaru',
-                'system_role' => SystemRole::Admin->value,
-            ],
-        ],
+        'auth.bypass.admin' => ['username' => 'sakhandaru', 'password' => 'sakhandaru'],
     ]);
 
     $response = $this->post(route('login.store'), [
-        'email' => 'sakhandaru',
+        'username' => 'sakhandaru',
         'password' => 'sakhandaru',
     ]);
 
@@ -44,35 +38,40 @@ test('the configured local bypass signs in as the first active admin', function 
     $response->assertRedirect(route('dashboard', absolute: false));
 });
 
-test('the configured local user bypass signs in as the first active user', function () {
-    User::factory()->create(['system_role' => SystemRole::Admin]);
-    $user = User::factory()->create(['system_role' => SystemRole::User]);
-    config()->set([
-        'auth.bypass.enabled' => true,
-        'auth.bypass.accounts' => [
-            'user' => [
-                'username' => 'daru',
-                'password' => 'daru',
-                'system_role' => SystemRole::User->value,
-            ],
-        ],
-    ]);
+test('users can authenticate using their username', function () {
+    $user = User::factory()->create(['username' => 'operator']);
 
     $response = $this->post(route('login.store'), [
-        'email' => 'daru',
-        'password' => 'daru',
+        'username' => 'operator',
+        'password' => 'password',
     ]);
 
     $this->assertAuthenticatedAs($user);
-    expect($user->fresh()->system_role)->toBe(SystemRole::User);
     $response->assertRedirect(route('dashboard', absolute: false));
+});
+
+test('registration creates a pending inactive account without an email', function () {
+    $response = $this->post(route('register.store'), [
+        'name' => 'Operator Baru',
+        'username' => 'operator-baru',
+        'password' => 'password',
+        'password_confirmation' => 'password',
+    ]);
+
+    $response->assertRedirect(route('login', absolute: false));
+    $this->assertGuest();
+    $this->assertDatabaseHas('users', [
+        'username' => 'operator-baru',
+        'email' => null,
+        'is_active' => false,
+    ]);
 });
 
 test('users can not authenticate with invalid password', function () {
     $user = User::factory()->create();
 
     $this->post(route('login.store'), [
-        'email' => $user->email,
+        'username' => $user->email,
         'password' => 'wrong-password',
     ]);
 
@@ -95,7 +94,7 @@ test('users are rate limited', function () {
     RateLimiter::increment(md5('login'.implode('|', [$user->email, '127.0.0.1'])), amount: 5);
 
     $response = $this->post(route('login.store'), [
-        'email' => $user->email,
+        'username' => $user->email,
         'password' => 'wrong-password',
     ]);
 

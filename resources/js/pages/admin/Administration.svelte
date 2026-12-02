@@ -27,7 +27,7 @@
     import UnitMemberController from '@/actions/App/Http/Controllers/UnitMemberController';
     import AdminPerformanceAccess from '@/components/AdminPerformanceAccess.svelte';
 
-    type User = { id: number; name: string; email: string; system_role: 'admin' | 'user' | 'auditor'; is_active: boolean; created_at: string; uses_google_login?: boolean };
+    type User = { id: number; name: string; username: string | null; email: string | null; system_role: 'admin' | 'user' | 'auditor'; is_active: boolean; created_at: string; uses_google_login?: boolean };
     type SelectedUser = User & { units: { id: string; unit_id: string; unit_name: string; workspace_id: string }[]; projects: { id: string; project_id: string; project_name: string; project_identifier: string; workspace_id: string; role_label: string }[]; manager: { id: number; name: string; email: string } | null; capacity: { week_start: string; points: number; reason: string | null } | null };
     type Unit = { id: string; name: string; workspace: { id: string; name: string } | null; memberships_count: number; projects_count: number };
     type AvailableUnit = { id: string; name: string; workspace_id: string };
@@ -36,8 +36,8 @@
     type Stats = { users: number; active_users: number; units: number; projects: number; audit_events: number };
     type Pagination = { current_page: number; last_page: number; total: number; from: number | null; to: number | null; previous_url: string | null; next_url: string | null };
 
-    type Manager = { id: number; name: string; email: string };
-    let { section, stats = { users: 0, active_users: 0, units: 0, projects: 0, audit_events: 0 }, users = [], usersPagination, units = [], auditLogs = [], workspaceId = null, selectedUser = null, availableUnits = [], availableProjects = [], managers = [], filters = { search: '', role: '', status: 'active', user: null } }: { section: string; stats?: Stats; users?: User[]; usersPagination: Pagination | null; units?: Unit[]; auditLogs?: AuditLog[]; workspaceId?: string | null; selectedUser?: SelectedUser | null; availableUnits?: AvailableUnit[]; availableProjects?: AvailableProject[]; managers?: Manager[]; filters?: { search: string; role: string; status: string; user: number | null } } = $props();
+    type Manager = { id: number; name: string; email: string | null };
+    let { section, stats = { users: 0, active_users: 0, units: 0, projects: 0, audit_events: 0 }, users = [], usersPagination, units = [], auditLogs = [], workspaceId = null, selectedUser = null, availableUnits = [], availableProjects = [], managers = [], filters = { search: '', role: '', status: 'all', user: null } }: { section: string; stats?: Stats; users?: User[]; usersPagination: Pagination | null; units?: Unit[]; auditLogs?: AuditLog[]; workspaceId?: string | null; selectedUser?: SelectedUser | null; availableUnits?: AvailableUnit[]; availableProjects?: AvailableProject[]; managers?: Manager[]; filters?: { search: string; role: string; status: string; user: number | null } } = $props();
     let selectedUnitId = $state('');
     let selectedProjectId = $state('');
 

@@ -24,9 +24,9 @@ class AdminManagementController extends Controller
 
         $search = trim($request->string('search')->toString());
         $role = $request->string('role')->toString();
-        $status = $request->string('status', 'active')->toString();
+        $status = $request->string('status', 'all')->toString();
         $usersQuery = User::query()
-            ->when($search !== '', fn ($query) => $query->where(fn ($userQuery) => $userQuery->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%")))
+            ->when($search !== '', fn ($query) => $query->where(fn ($userQuery) => $userQuery->where('name', 'like', "%{$search}%")->orWhere('username', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%")))
             ->when(in_array($role, ['admin', 'user', 'auditor'], true), fn ($query) => $query->where('system_role', $role))
             ->when(in_array($status, ['active', 'inactive'], true), fn ($query) => $query->where('is_active', $status === 'active'))
             ->orderBy('name');
@@ -65,6 +65,7 @@ class AdminManagementController extends Controller
             'selectedUser' => $section === 'users' && $selectedUser ? [
                 'id' => $selectedUser->id,
                 'name' => $selectedUser->name,
+                'username' => $selectedUser->username,
                 'email' => $selectedUser->email,
                 'uses_google_login' => $selectedUser->google_id !== null,
                 'system_role' => $selectedUser->system_role->value,
