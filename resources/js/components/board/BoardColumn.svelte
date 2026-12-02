@@ -5,6 +5,7 @@
     import { Link } from '@inertiajs/svelte';
     import TaskController from '@/actions/App/Http/Controllers/TaskController';
     import { toUrl } from '@/lib/utils';
+    import PersonChip from '@/components/PersonChip.svelte';
     import BoardTaskCard from './BoardTaskCard.svelte';
 
     type Workspace = { id: string; name: string };
@@ -30,16 +31,16 @@
         onRequestTransition: (task: Task, target: string) => void;
     } = $props();
 
-    type TaskGroup = { key: string; label: string; tasks: Task[] };
+    type TaskGroup = { key: string; label: string; person: Task['assignee']; tasks: Task[] };
 
     const groupedTasks = $derived.by((): TaskGroup[] => {
-        if (grouping === 'none') return [{ key: 'all', label: '', tasks }];
+        if (grouping === 'none') return [{ key: 'all', label: '', person: null, tasks }];
 
         const groups = new Map<string, TaskGroup>();
         for (const task of tasks) {
             const key = grouping === 'assignee' ? task.assignee?.id.toString() ?? 'unassigned' : task.milestone?.id ?? 'no-milestone';
             const label = grouping === 'assignee' ? task.assignee?.name ?? 'Belum ada PIC' : task.milestone?.name ?? 'Tanpa milestone';
-            const group = groups.get(key) ?? { key, label, tasks: [] };
+            const group = groups.get(key) ?? { key, label, person: grouping === 'assignee' ? task.assignee : null, tasks: [] };
             group.tasks.push(task);
             groups.set(key, group);
         }
@@ -55,7 +56,6 @@
     function statusDot(statusValue: string): string {
         return {
             backlog: 'text-slate-500 dark:text-slate-400',
-            todo: 'text-indigo-600 dark:text-indigo-400',
             in_progress: 'text-amber-600 dark:text-amber-400',
             review: 'text-violet-600 dark:text-violet-400',
             done: 'text-emerald-600 dark:text-emerald-400',
@@ -69,7 +69,7 @@
     <header class="sticky -top-2 z-20 -mx-2 flex items-center justify-between gap-3 bg-neutral-100 px-3 pb-2 pt-2 dark:bg-neutral-900/70"><div class="flex min-w-0 items-center gap-2"><span class="flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-current {statusDot(status.value)} bg-transparent" aria-hidden="true"><span class="size-1.5 rounded-full bg-current"></span></span><h2 class="truncate text-sm font-semibold tracking-tight">{status.label}</h2></div><span class="shrink-0 text-xs font-medium tabular-nums text-muted-foreground">{tasks.length}</span></header>
     <div {@attach droppable.attach} class="grid min-h-24 shrink-0 gap-2 rounded-md p-0.5 transition-colors {droppable.isDropTarget ? 'bg-primary/[0.06]' : ''}">
         {#each groupedTasks as group (group.key)}
-            {#if grouping !== 'none'}<div class="px-1 pt-1 text-[11px] font-medium text-muted-foreground">{group.label}</div>{/if}
+            {#if grouping !== 'none'}<div class="flex items-center px-1 pt-1 text-[11px] font-medium text-muted-foreground">{#if grouping === 'assignee'}<PersonChip user={group.person} emptyLabel="Belum ada PIC" size="size-4" />{:else}{group.label}{/if}</div>{/if}
             {#each group.tasks as task, index (task.id)}
                 <BoardTaskCard {workspace} {project} {task} {index} {statuses} {allowedTransitions} {compact} busy={busyTaskId === task.id} {disabled} {isOverdue} {statusVariant} {taskDetailUrl} {onRequestTransition} />
             {/each}

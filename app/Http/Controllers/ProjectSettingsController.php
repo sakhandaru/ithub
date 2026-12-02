@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Actions\Projects\UpdateProject;
 use App\Enums\ProjectRole;
-use App\Enums\ProjectStatus;
 use App\Enums\ProjectVisibility;
 use App\Http\Requests\UpdateProjectRequest;
 use App\Models\Project;
@@ -22,15 +21,14 @@ class ProjectSettingsController extends Controller
     {
         Gate::authorize('view', $project);
         $project->load(['unit', 'memberships.user:id,name,email,avatar']);
-        $auditLogs = Gate::allows('update', $project)
-            ? $project->auditLogs()->with('actor')->latest('created_at')->get()
-            : collect();
+        $auditLogPage = Gate::allows('update', $project)
+            ? $project->auditLogs()->with('actor')->latest('created_at')->paginate(50)->withQueryString()
+            : null;
 
         return Inertia::render('projects/Settings', [
             'workspace' => $workspace->only(['id', 'name']),
             'project' => $project->only(['id', 'name', 'identifier', 'description', 'unit_id', 'project_lead_id', 'default_assignee_id', 'start_date', 'target_date', 'archived_at']) + [
                 'visibility' => ProjectVisibility::from((string) $project->getRawOriginal('visibility'))->value,
-                'status' => ProjectStatus::from((string) $project->getRawOriginal('status'))->value,
                 'archived' => $project->isArchived(),
             ],
             'units' => $workspace->units()->orderBy('name')->get(['id', 'name']),
@@ -48,16 +46,26 @@ class ProjectSettingsController extends Controller
                 'joined_at' => CarbonImmutable::parse((string) $membership->getRawOriginal('joined_at'))->toIso8601String(),
             ])->values(),
             'roles' => collect(ProjectRole::cases())->map(fn (ProjectRole $role): array => ['value' => $role->value, 'label' => $role->label()]),
-            'statuses' => collect(ProjectStatus::cases())->map(fn (ProjectStatus $status): array => ['value' => $status->value, 'label' => $status->label()]),
             'visibilities' => collect(ProjectVisibility::cases())->map(fn (ProjectVisibility $visibility): array => ['value' => $visibility->value, 'label' => $visibility->label()]),
             'canManage' => Gate::allows('update', $project),
+            'canArchive' => Gate::allows('archive', $project),
             'canRestore' => Gate::allows('restore', $project),
-            'auditLogs' => $auditLogs->map(fn ($auditLog): array => [
+            'canDelete' => Gate::allows('forceDelete', $project),
+            'auditLogs' => $auditLogPage?->getCollection()->map(fn ($auditLog): array => [
                 'id' => $auditLog->id,
                 'action' => $auditLog->action,
                 'created_at' => $auditLog->created_at->toIso8601String(),
                 'actor' => $auditLog->actor?->only(['id', 'name']),
-            ])->values(),
+            ])->values() ?? collect(),
+            'auditLogPagination' => $auditLogPage ? [
+                'current_page' => $auditLogPage->currentPage(),
+                'last_page' => $auditLogPage->lastPage(),
+                'total' => $auditLogPage->total(),
+                'from' => $auditLogPage->firstItem(),
+                'to' => $auditLogPage->lastItem(),
+                'previous_url' => $auditLogPage->previousPageUrl(),
+                'next_url' => $auditLogPage->nextPageUrl(),
+            ] : null,
             'canViewAudit' => Gate::allows('update', $project),
         ]);
     }

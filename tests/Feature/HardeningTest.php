@@ -10,7 +10,7 @@ use App\Models\User;
 test('archived projects remain readable but all task mutation routes are read-only', function () {
     $owner = User::factory()->create();
     $workspace = app(CreateWorkspace::class)->handle($owner, 'Engineering', 'Asia/Jakarta');
-    $project = app(CreateProject::class)->handle($owner, $workspace, ['name' => 'Portal', 'identifier' => 'PORTAL', 'unit_id' => $workspace->units->first()->id, 'visibility' => 'workspace', 'status' => 'active']);
+    $project = app(CreateProject::class)->handle($owner, $workspace, ['name' => 'Portal', 'identifier' => 'PORTAL', 'unit_id' => $workspace->units->first()->id, 'visibility' => 'workspace']);
     $task = app(CreateTask::class)->handle($owner, $project, ['title' => 'Existing task']);
     app(ArchiveProject::class)->handle($owner, $project->fresh());
 
@@ -22,7 +22,7 @@ test('archived projects remain readable but all task mutation routes are read-on
 test('restoring a project returns mutation access', function () {
     $owner = User::factory()->create();
     $workspace = app(CreateWorkspace::class)->handle($owner, 'Engineering', 'Asia/Jakarta');
-    $project = app(CreateProject::class)->handle($owner, $workspace, ['name' => 'Portal', 'identifier' => 'PORTAL', 'unit_id' => $workspace->units->first()->id, 'visibility' => 'workspace', 'status' => 'active']);
+    $project = app(CreateProject::class)->handle($owner, $workspace, ['name' => 'Portal', 'identifier' => 'PORTAL', 'unit_id' => $workspace->units->first()->id, 'visibility' => 'workspace']);
     app(ArchiveProject::class)->handle($owner, $project->fresh());
     app(RestoreProject::class)->handle($owner, $project->fresh());
 

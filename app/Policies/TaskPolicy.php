@@ -6,6 +6,7 @@ use App\Enums\ProjectRole;
 use App\Enums\WorkspaceRole;
 use App\Models\Project;
 use App\Models\Task;
+use App\Models\UnitLead;
 use App\Models\User;
 
 class TaskPolicy
@@ -17,12 +18,15 @@ class TaskPolicy
 
     public function create(User $user, Project $project): bool
     {
-        return ! $project->isArchived() && $this->canWorkInProject($user, $project);
+        return $user->canMutate()
+            && ! $project->isArchived()
+            && $this->canWorkInProject($user, $project);
     }
 
     public function update(User $user, Task $task): bool
     {
-        return ! $task->project->isArchived()
+        return $user->canMutate()
+            && ! $task->project->isArchived()
             && ($this->isProjectAdmin($user, $task->project)
                 || ($this->isContributor($user, $task->project)
                     && ($task->assignee_id === $user->getKey() || $task->created_by_id === $user->getKey())));
@@ -35,12 +39,16 @@ class TaskPolicy
 
     public function assign(User $user, Task $task): bool
     {
-        return ! $task->project->isArchived() && $this->isProjectAdmin($user, $task->project);
+        return $user->canMutate()
+            && ! $task->project->isArchived()
+            && ($this->isProjectAdmin($user, $task->project) || UnitLead::query()->where('unit_id', $task->project->unit_id)->where('user_id', $user->id)->exists());
     }
 
     public function comment(User $user, Task $task): bool
     {
-        return ! $task->project->isArchived() && $this->canCommentInProject($user, $task->project);
+        return $user->canMutate()
+            && ! $task->project->isArchived()
+            && $this->canCommentInProject($user, $task->project);
     }
 
     public function attach(User $user, Task $task): bool
@@ -50,31 +58,34 @@ class TaskPolicy
 
     private function canWorkInProject(User $user, Project $project): bool
     {
-        return $this->isProjectAdmin($user, $project) || $this->isContributor($user, $project);
+        return $this->projectRole($user, $project)?->canWorkOnTasks() === true
+            || $this->workspaceIsAdmin($user, $project);
     }
 
     private function canCommentInProject(User $user, Project $project): bool
     {
         return $this->workspaceIsAdmin($user, $project)
-            || $project->memberships()->where('user_id', $user->getKey())->whereIn('role', [
-                ProjectRole::ProjectAdmin->value,
-                ProjectRole::Contributor->value,
-                ProjectRole::Commenter->value,
-            ])->exists();
+            || $this->projectRole($user, $project)?->canComment() === true;
     }
 
     private function isProjectAdmin(User $user, Project $project): bool
     {
         return $this->workspaceIsAdmin($user, $project)
-            || $project->memberships()->where('user_id', $user->getKey())->where('role', ProjectRole::ProjectAdmin->value)->exists();
+            || $this->projectRole($user, $project)?->canManageProject() === true;
     }
 
     private function isContributor(User $user, Project $project): bool
     {
-        return $project->memberships()->where('user_id', $user->getKey())->whereIn('role', [
-            ProjectRole::ProjectAdmin->value,
-            ProjectRole::Contributor->value,
-        ])->exists();
+        return $this->projectRole($user, $project)?->canWorkOnTasks() === true;
+    }
+
+    private function projectRole(User $user, Project $project): ?ProjectRole
+    {
+        $membership = $project->memberships()->whereBelongsTo($user)->first();
+
+        return $membership === null
+            ? null
+            : ProjectRole::from((string) $membership->getRawOriginal('role'));
     }
 
     private function workspaceIsAdmin(User $user, Project $project): bool

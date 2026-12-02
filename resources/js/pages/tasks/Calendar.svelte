@@ -23,10 +23,10 @@
     import Filter from 'carbon-icons-svelte/lib/Filter.svelte';
     import ListTodo from 'carbon-icons-svelte/lib/Task.svelte';
     import SlidersHorizontal from 'carbon-icons-svelte/lib/SettingsAdjust.svelte';
-    import Users from 'carbon-icons-svelte/lib/UserMultiple.svelte';
     import TaskController from '@/actions/App/Http/Controllers/TaskController';
     import ProjectController from '@/actions/App/Http/Controllers/ProjectController';
     import AppHead from '@/components/AppHead.svelte';
+    import PersonChip from '@/components/PersonChip.svelte';
     import ProjectContextNav from '@/components/ProjectContextNav.svelte';
     import PageHeader from '@/components/PageHeader.svelte';
     import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
@@ -51,7 +51,7 @@
         due_date: string | null;
     };
     type Milestone = { id: string; name: string; target_date: string | null };
-    type Workload = { key: string; name: string; total: number; overdue: number; dueSoon: number };
+    type Workload = { key: string; person: Task['assignee']; total: number; overdue: number; dueSoon: number };
 
     let { workspace, project, tasks, milestones = [], editableTaskIds = [], taskQuery = {}, embedded = false }: { workspace: Workspace; project: Project; tasks: Task[]; milestones?: Milestone[]; editableTaskIds?: string[]; taskQuery?: Record<string, string | number | undefined>; embedded?: boolean } = $props();
     let calendarElement = $state<HTMLElement | null>(null);
@@ -101,14 +101,14 @@
         const groups = new Map<string, Workload>();
         for (const task of tasks.filter((item) => !['done', 'canceled'].includes(item.status))) {
             const key = task.assignee?.id.toString() ?? 'unassigned';
-            const group = groups.get(key) ?? { key, name: task.assignee?.name ?? 'Belum ada PIC', total: 0, overdue: 0, dueSoon: 0 };
+            const group = groups.get(key) ?? { key, person: task.assignee, total: 0, overdue: 0, dueSoon: 0 };
             group.total += 1;
             if (task.due_date && task.due_date < todayString) group.overdue += 1;
             if (task.due_date && task.due_date >= todayString && task.due_date <= weekEndString) group.dueSoon += 1;
             groups.set(key, group);
         }
 
-        return [...groups.values()].sort((first, second) => second.total - first.total || first.name.localeCompare(second.name)).slice(0, 6);
+        return [...groups.values()].sort((first, second) => second.total - first.total || (first.person?.name ?? '').localeCompare(second.person?.name ?? '')).slice(0, 6);
     });
 
     const taskEvents = $derived(scheduledTasks.map((task) => ({
@@ -353,8 +353,8 @@
                 <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {#each workload as item (item.key)}
                         <div class="min-w-0">
-                            <div class="flex items-center justify-between gap-3 text-xs"><span class="truncate font-medium">{item.name}</span><span class="shrink-0 text-muted-foreground">{item.total}</span></div>
-                            <div class="mt-2 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={`Beban ${item.name}`} aria-valuemin="0" aria-valuemax={maxWorkload} aria-valuenow={item.total}><div class="h-full rounded-full bg-primary" style={`width: ${(item.total / maxWorkload) * 100}%`}></div></div>
+                            <div class="flex items-center justify-between gap-3 text-xs"><PersonChip user={item.person} size="size-4" emptyLabel="Belum ada PIC" /><span class="shrink-0 text-muted-foreground">{item.total}</span></div>
+                            <div class="mt-2 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={`Beban ${item.person?.name ?? 'Belum ada PIC'}`} aria-valuemin="0" aria-valuemax={maxWorkload} aria-valuenow={item.total}><div class="h-full rounded-full bg-primary" style={`width: ${(item.total / maxWorkload) * 100}%`}></div></div>
                             <div class="mt-1 flex gap-3 text-[11px] text-muted-foreground">{#if item.dueSoon}<span>{item.dueSoon} minggu ini</span>{/if}{#if item.overdue}<span class="text-destructive">{item.overdue} terlambat</span>{/if}{#if !item.dueSoon && !item.overdue}<span>Tanpa risiko waktu</span>{/if}</div>
                         </div>
                     {/each}
@@ -393,7 +393,7 @@
                             {#each noDeadlineTasks.slice(0, 6) as task (task.id)}
                                 <Link href={calendarUrl({ task: task.id })} preserveScroll class="flex min-h-11 items-center justify-between gap-3 rounded-md border border-dashed border-border/70 px-3 py-2 text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                                     <span class="min-w-0"><span class="font-mono text-[11px] text-muted-foreground">{task.identifier}</span><span class="mt-0.5 block truncate font-medium">{task.title}</span></span>
-                                    <span class="flex shrink-0 items-center gap-1 text-xs text-muted-foreground"><Users class="size-3.5" aria-hidden="true" />{task.assignee?.name ?? 'Belum ada PIC'}</span>
+                                    <span class="flex shrink-0 items-center gap-1 text-xs text-muted-foreground"><PersonChip user={task.assignee} size="size-4" emptyLabel="Belum ada PIC" /></span>
                                 </Link>
                             {/each}
                         </div>

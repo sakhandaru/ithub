@@ -56,6 +56,14 @@ ithub tidak menyalin branding Plane. Yang diadopsi hanya pola informasi dan inte
 | Admin | Role login untuk pengelolaan sistem, User, Unit, dan membership |
 | User | Akun operasional dengan akses berdasarkan membership |
 | Auditor | Role login read-only untuk pemeriksaan dan bukti audit |
+
+Role dibaca dalam tiga lapisan:
+
+- **System Role**: Admin, User, Auditor;
+- **Unit membership**: Admin Utama, Admin Unit, Anggota Unit, Guest;
+- **Project membership**: Project Admin, Contributor, Commenter, Viewer.
+
+Auditor selalu read-only. Project Lead, Unit Lead, PIC Task, Pemohon, Reviewer, dan Creator adalah designation atau konteks tugas, bukan role permission.
 | Bukti | Catatan, attachment, atau URL pendukung penyelesaian |
 | Catatan penyelesaian | Penjelasan hasil Task sebelum Done |
 | Sub-task | Task anak dari Task lain |
@@ -665,3 +673,76 @@ Layar atau komponen siap diimplementasikan jika:
 - Roadmap besar: docs/SIM_TI_PROJECT_HANDOFF.md
 - Pola project management: https://docs.plane.so/workspaces/overview
 - Pola organisasi dan view kerja: https://docs.plane.so/introduction/tutorials/organize-and-view-work
+
+## 16. Performance Workspace
+
+Performance Workspace memperluas shell pekerjaan tanpa membuat area pengawasan baru.
+
+### 16.1 Hierarchy pengalaman
+
+Halaman personal menjawab pekerjaan yang perlu dilakukan sekarang. Halaman Tim menjawab siapa yang membutuhkan bantuan. Insight menjawab pola yang perlu diperbaiki.
+
+Urutan visual Ruang Kerja Saya:
+
+1. Fokus berikutnya dengan alasan.
+2. Rencana hari ini.
+3. Perlu perhatian.
+4. Ringkasan hari.
+5. Check-in singkat.
+
+Jangan memulai halaman dengan empat kartu statistik yang memiliki bobot visual sama.
+
+### 16.2 Workload dan status
+
+- effort memakai XS sampai XL;
+- kapasitas default 20 poin per minggu;
+- workload menampilkan konteks usaha, deadline, Project, dan blocker;
+- workload bukan score performa;
+- `kapasitas belum diketahui` adalah state yang valid;
+- status tidak boleh disampaikan hanya dengan warna.
+
+### 16.3 Responsive behavior
+
+- desktop memakai planner dua panel;
+- tablet menempatkan fokus di atas dan antrean pada panel berikutnya;
+- mobile memakai alur vertikal fokus, rencana, perhatian, lalu check-in;
+- workload mobile menjadi daftar anggota dengan ringkasan konteks;
+- tabel tidak dipaksa mengecil sampai sulit dibaca;
+- seluruh reorder dan drag memiliki alternatif tombol atau menu keyboard.
+
+### 16.4 Privacy state
+
+UI harus membedakan dengan jelas:
+
+- data milik saya;
+- data yang dibagikan ke Project;
+- data direct report;
+- data operasional Unit;
+- data audit;
+- data privat.
+
+Jangan menampilkan area kosong seolah-olah user memiliki akses jika data memang privat. Jelaskan batas akses tanpa membocorkan isi.
+
+### 16.5 Insight dan chart
+
+Setiap chart harus menjawab pertanyaan kerja yang spesifik. Donut distribusi status digunakan pada sudut pandang Operasional, bukan sebagai visual utama kinerja.
+
+Jika kalimat atau daftar tindakan lebih jelas daripada chart, gunakan kalimat atau daftar. Insight harus menampilkan periode, scope, sumber, dan data completeness.
+
+### 16.6 State baru
+
+Performance Workspace wajib merancang:
+
+- first use;
+- belum ada Task;
+- plan kosong;
+- tidak ada rekomendasi kuat;
+- kapasitas belum ditentukan;
+- data belum cukup untuk tren;
+- check-in terkunci;
+- review belum dibagikan;
+- unauthorized;
+- archived;
+- network error;
+- conflict;
+- saved.

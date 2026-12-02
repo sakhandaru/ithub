@@ -37,6 +37,10 @@ class WorkspaceMembershipPolicy
      */
     public function update(User $user, WorkspaceMembership $workspaceMembership): bool
     {
+        if (! $user->canMutate()) {
+            return false;
+        }
+
         if ($user->isAdmin()) {
             return true;
         }

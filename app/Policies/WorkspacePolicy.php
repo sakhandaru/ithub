@@ -29,7 +29,7 @@ class WorkspacePolicy
      */
     public function create(User $user): bool
     {
-        return true;
+        return $user->canMutate();
     }
 
     /**
@@ -37,7 +37,8 @@ class WorkspacePolicy
      */
     public function update(User $user, Workspace $workspace): bool
     {
-        return $user->isAdmin() || ($this->roleFor($user, $workspace)?->canManageWorkspace() ?? false);
+        return $user->canMutate()
+            && ($user->isAdmin() || ($this->roleFor($user, $workspace)?->canManageWorkspace() ?? false));
     }
 
     /**

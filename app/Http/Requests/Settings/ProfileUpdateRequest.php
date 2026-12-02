@@ -6,6 +6,7 @@ use App\Concerns\ProfileValidationRules;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class ProfileUpdateRequest extends FormRequest
 {
@@ -28,8 +29,13 @@ class ProfileUpdateRequest extends FormRequest
      */
     public function rules(): array
     {
+        $emailRules = $this->user()->google_id !== null
+            ? ['required', 'string', 'email', 'max:255', Rule::in([$this->user()->email])]
+            : $this->emailRules($this->user()->id);
+
         return [
-            ...$this->profileRules($this->user()->id),
+            'name' => $this->nameRules(),
+            'email' => $emailRules,
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ];
     }

@@ -6,6 +6,8 @@ use App\Actions\Activity\RecordActivity;
 use App\Actions\Audit\RecordAuditLog;
 use App\Enums\TaskStatus;
 use App\Models\Task;
+use App\Models\TaskBlocker;
+use App\Models\TaskStatusEvent;
 use App\Models\User;
 use App\Notifications\TaskNotification;
 use Illuminate\Support\Facades\DB;
@@ -15,8 +17,7 @@ final class TransitionTask
 {
     /** @var array<string, list<string>> */
     private const array AllowedTransitions = [
-        'backlog' => ['todo'],
-        'todo' => ['in_progress'],
+        'backlog' => ['in_progress'],
         'in_progress' => ['review', 'blocked', 'canceled'],
         'review' => ['done', 'in_progress', 'blocked', 'canceled'],
         'blocked' => ['in_progress', 'canceled'],
@@ -65,6 +66,29 @@ final class TransitionTask
                 'completed_at' => $target === TaskStatus::Done ? now() : null,
             ];
             $task->update($attributes);
+            TaskStatusEvent::query()->create([
+                'task_id' => $task->getKey(),
+                'actor_id' => $actor->getKey(),
+                'from_status' => $current->value,
+                'to_status' => $target->value,
+                'reason' => $reason,
+            ]);
+            if ($target === TaskStatus::Blocked) {
+                $task->blockers()->where('status', 'active')->doesntExist() && TaskBlocker::query()->create([
+                    'task_id' => $task->id,
+                    'opened_by_id' => $actor->id,
+                    'type' => 'other',
+                    'description' => $reason,
+                    'opened_at' => now(),
+                ]);
+            } elseif ($current === TaskStatus::Blocked) {
+                $task->blockers()->where('status', 'active')->update([
+                    'status' => 'resolved',
+                    'resolved_at' => now(),
+                    'resolved_by_id' => $actor->id,
+                    'resolution_note' => $reason ?? 'Task keluar dari status Blocked.',
+                ]);
+            }
 
             $this->recordAuditLog->handle(
                 auditable: $task,

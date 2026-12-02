@@ -2,7 +2,7 @@
     import { Form, page } from '@inertiajs/svelte';
     import ProjectController from '@/actions/App/Http/Controllers/ProjectController';
     import InputError from '@/components/InputError.svelte';
-    import UserAvatar from '@/components/UserAvatar.svelte';
+    import PersonSelect from '@/components/PersonSelect.svelte';
     import { Button } from '@/components/ui/button';
     import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog';
     import { Input } from '@/components/ui/input';
@@ -29,14 +29,12 @@
         workspace,
         units,
         members,
-        statuses,
         visibilities,
     }: {
         open?: boolean;
         workspace: Workspace;
         units: Unit[];
         members: Person[];
-        statuses: ProjectOption[];
         visibilities: ProjectOption[];
     } = $props();
 
@@ -44,7 +42,6 @@
     let emojiOpen = $state(false);
     let emojiPicker: HTMLDivElement;
     let selectedUnit = $state('');
-    let selectedStatus = $state('draft');
     let selectedVisibility = $state('unit');
     let selectedLead = $state('self');
     let selectedAssignee = $state('none');
@@ -80,23 +77,12 @@
     function resetProjectForm(): void {
         selectedIcon = '📁';
         selectedUnit = '';
-        selectedStatus = 'draft';
         selectedVisibility = 'unit';
         selectedLead = 'self';
         selectedAssignee = 'none';
         emojiOpen = false;
     }
 
-    function selectedLeadMember(): Person | undefined {
-        return members.find((member) => String(member.id) === selectedLead);
-    }
-
-    function selectedAssigneeMember(): Person | undefined {
-        return members.find((member) => String(member.id) === selectedAssignee);
-    }
-
-    const leadMember = $derived(selectedLeadMember());
-    const assigneeMember = $derived(selectedAssigneeMember());
 </script>
 
 <svelte:window onclick={closeEmojiPicker} onkeydown={handleEscape} />
@@ -159,18 +145,6 @@
                     </div>
 
                     <div class="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center">
-                        <Label for="project-status" class="text-sm font-normal text-muted-foreground">Status awal</Label>
-                        <Select value={selectedStatus} onValueChange={(value) => { selectedStatus = value; }}>
-                            <SelectTrigger id="project-status" class="h-8 w-fit min-w-40 max-w-full rounded-md border border-border/70 bg-surface-2/70 px-3 text-xs shadow-none focus:ring-2 focus:ring-ring"><span>{statuses.find((status) => status.value === selectedStatus)?.label ?? 'Pilih status'}</span></SelectTrigger>
-                            <SelectContent>
-                                {#each statuses as status}<SelectItem value={status.value}>{status.label}</SelectItem>{/each}
-                            </SelectContent>
-                        </Select>
-                        <input type="hidden" name="status" value={selectedStatus} required />
-                        <InputError message={errors.status} />
-                    </div>
-
-                    <div class="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center">
                         <Label for="project-visibility" class="text-sm font-normal text-muted-foreground">Visibility</Label>
                         <Select value={selectedVisibility} onValueChange={(value) => { selectedVisibility = value; }}>
                             <SelectTrigger id="project-visibility" class="h-8 w-fit min-w-40 max-w-full rounded-md border border-border/70 bg-surface-2/70 px-3 text-xs shadow-none focus:ring-2 focus:ring-ring"><span>{visibilities.find((visibility) => visibility.value === selectedVisibility)?.label ?? 'Pilih visibility'}</span></SelectTrigger>
@@ -184,26 +158,14 @@
 
                     <div class="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center">
                         <Label for="project-lead" class="text-sm font-normal text-muted-foreground">Project Lead</Label>
-                        <Select value={selectedLead} onValueChange={(value) => { selectedLead = value; }}>
-                            <SelectTrigger id="project-lead" class="h-8 w-full rounded-md border border-border/70 bg-surface-2/70 px-3 text-xs shadow-none focus:ring-2 focus:ring-ring"><span class="flex min-w-0 items-center gap-1.5">{#if selectedLead === 'self'}<UserAvatar user={page.props.auth?.user ?? null} size="size-5" label={false} /><span>Saya sebagai Project Lead</span>{:else if leadMember}<UserAvatar user={leadMember} size="size-5" label={false} /><span class="truncate">{leadMember.name}</span>{:else}<span class="text-muted-foreground">Pilih Project Lead</span>{/if}</span></SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="self"><span class="inline-flex min-h-6 items-center gap-1.5"><span class="flex size-5 items-center justify-center rounded-full bg-primary/15 text-[9px] font-semibold text-primary" aria-hidden="true">SA</span>Saya sebagai Project Lead</span></SelectItem>
-                                {#each members as member (member.id)}<SelectItem value={String(member.id)}><span class="inline-flex min-h-6 items-center gap-1.5"><UserAvatar user={member} size="size-5" label={false} />{member.name}</span></SelectItem>{/each}
-                            </SelectContent>
-                        </Select>
+                        <PersonSelect bind:value={selectedLead} {members} id="project-lead" leadingOption={{ value: 'self', label: 'Saya' }} placeholder="Pilih Project Lead" />
                         <input type="hidden" name="project_lead_id" value={selectedLead === 'self' ? '' : selectedLead} />
                         <InputError message={errors.project_lead_id} />
                     </div>
 
                     <div class="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center">
                         <Label for="default-assignee" class="text-sm font-normal text-muted-foreground">PIC default</Label>
-                        <Select value={selectedAssignee} onValueChange={(value) => { selectedAssignee = value; }}>
-                            <SelectTrigger id="default-assignee" class="h-8 w-full rounded-md border border-border/70 bg-surface-2/70 px-3 text-xs shadow-none focus:ring-2 focus:ring-ring"><span class="flex min-w-0 items-center gap-1.5">{#if selectedAssignee === 'none'}<span class="flex size-5 shrink-0 items-center justify-center rounded-full border border-dashed border-muted-foreground/50 text-[9px] text-muted-foreground" aria-hidden="true">—</span><span class="text-muted-foreground">Tidak ada PIC</span>{:else if assigneeMember}<UserAvatar user={assigneeMember} size="size-5" label={false} /><span class="truncate">{assigneeMember.name}</span>{:else}<span class="text-muted-foreground">Pilih PIC</span>{/if}</span></SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="none"><span class="inline-flex min-h-6 items-center gap-1.5"><span class="flex size-5 items-center justify-center rounded-full border border-dashed border-muted-foreground/50 text-[9px] text-muted-foreground" aria-hidden="true">—</span>Tidak ada PIC</span></SelectItem>
-                                {#each members as member (member.id)}<SelectItem value={String(member.id)}><span class="inline-flex min-h-6 items-center gap-1.5"><UserAvatar user={member} size="size-5" label={false} />{member.name}</span></SelectItem>{/each}
-                            </SelectContent>
-                        </Select>
+                        <PersonSelect bind:value={selectedAssignee} {members} id="default-assignee" emptyOption={{ value: 'none', label: 'Tanpa PIC' }} placeholder="Pilih PIC" />
                         <input type="hidden" name="default_assignee_id" value={selectedAssignee === 'none' ? '' : selectedAssignee} />
                         <InputError message={errors.default_assignee_id} />
                     </div>

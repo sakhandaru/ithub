@@ -14,7 +14,6 @@ test('project dashboard renders project command center data', function () {
         'identifier' => 'PORTAL',
         'unit_id' => $workspace->units->first()->id,
         'visibility' => 'workspace',
-        'status' => 'active',
     ]);
     $blockedTask = app(CreateTask::class)->handle($owner, $project, ['title' => 'Task blocked']);
     $blockedTask->update(['status' => TaskStatus::Blocked, 'due_date' => now()->subDay()]);

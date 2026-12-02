@@ -10,11 +10,11 @@ class TaskRelationPolicy
 {
     public function create(User $user, Task $task): bool
     {
-        return $user->can('update', $task);
+        return $user->canMutate() && $user->can('update', $task);
     }
 
     public function delete(User $user, TaskRelation $relation): bool
     {
-        return $user->can('update', $relation->task);
+        return $user->canMutate() && $user->can('update', $relation->task);
     }
 }

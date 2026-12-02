@@ -16,7 +16,6 @@ test('project admin can upload and download a project file', function () {
         'identifier' => 'PORTAL',
         'unit_id' => $workspace->units->first()->id,
         'visibility' => 'workspace',
-        'status' => 'active',
     ]);
 
     $this->actingAs($owner)
@@ -42,7 +41,6 @@ test('project files cannot be uploaded with unsupported extensions', function ()
         'identifier' => 'PORTAL',
         'unit_id' => $workspace->units->first()->id,
         'visibility' => 'workspace',
-        'status' => 'active',
     ]);
 
     $this->actingAs($owner)
@@ -63,7 +61,6 @@ test('task attachments appear in the project files page', function () {
         'identifier' => 'PORTAL',
         'unit_id' => $workspace->units->first()->id,
         'visibility' => 'workspace',
-        'status' => 'active',
     ]);
     $task = app(CreateTask::class)->handle($owner, $project, ['title' => 'Attach evidence']);
 

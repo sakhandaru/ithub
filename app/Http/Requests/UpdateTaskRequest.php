@@ -24,6 +24,7 @@ class UpdateTaskRequest extends FormRequest
             'description' => ['sometimes', 'nullable', 'string', 'max:10000'],
             'expected_outcome' => ['sometimes', 'nullable', 'string', 'max:10000'],
             'priority' => ['sometimes', 'nullable', Rule::in(['urgent', 'high', 'medium', 'low'])],
+            'effort' => ['sometimes', 'nullable', Rule::in(['xs', 's', 'm', 'l', 'xl'])],
             'requester_id' => ['sometimes', 'integer', 'exists:users,id'],
             'start_date' => ['sometimes', 'nullable', 'date'],
             'due_date' => ['sometimes', 'nullable', 'date'],

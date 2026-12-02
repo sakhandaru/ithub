@@ -17,9 +17,11 @@ class FreshDemoDataSeeder extends Seeder
     private function clearApplicationData(): void
     {
         $tables = [
-            'project_updates', 'notifications', 'saved_views', 'task_relations', 'attachments', 'activity_logs', 'audit_logs',
-            'comments', 'label_task', 'tasks', 'labels', 'milestones', 'modules', 'releases', 'project_memberships', 'projects',
-            'unit_memberships', 'units', 'workspace_memberships', 'workspaces', 'passkeys', 'sessions', 'password_reset_tokens',
+            'task_blockers', 'daily_plan_items', 'daily_plans',
+            'capacity_profiles', 'task_status_events', 'unit_leads', 'manager_relationships', 'project_updates', 'notifications',
+            'saved_views', 'task_relations', 'attachments', 'activity_logs', 'audit_logs', 'comments', 'label_task', 'tasks',
+            'labels', 'milestones', 'modules', 'releases', 'project_memberships', 'projects', 'unit_memberships', 'units',
+            'workspace_memberships', 'workspaces', 'passkeys', 'sessions', 'password_reset_tokens',
             'failed_jobs', 'job_batches', 'jobs', 'cache_locks', 'cache',
         ];
 

@@ -7,6 +7,7 @@ use App\Actions\Tasks\CreateTask;
 use App\Actions\Tasks\TransitionTask;
 use App\Actions\Tasks\UpdateTask;
 use App\Enums\ProjectRole;
+use App\Enums\TaskEffort;
 use App\Enums\TaskPriority;
 use App\Enums\TaskRelationType;
 use App\Enums\TaskStatus;
@@ -33,7 +34,7 @@ class TaskController extends Controller
     public function index(Request $request, Workspace $workspace, Project $project, TransitionTask $transitionTask): Response
     {
         Gate::authorize('view', $project);
-        $view = $request->string('view', 'board')->toString();
+        $view = $request->string('view', $project->unit?->default_view ?? 'board')->toString();
         $view = in_array($view, ['list', 'board', 'calendar', 'gantt'], true) ? $view : 'board';
         $status = $request->string('status')->toString();
         $priority = $request->string('priority')->toString();
@@ -83,7 +84,7 @@ class TaskController extends Controller
             }
         }
 
-        $tasks = $project->tasks()
+        $taskQuery = $project->tasks()
             ->with(['assignee:id,name,avatar', 'requester:id,name,avatar', 'relations.relatedTask:id,identifier,title'])
             ->when($status !== '', fn ($query) => $query->where('status', $status))
             ->when($priority !== '', fn ($query) => $query->where('priority', $priority))
@@ -104,8 +105,9 @@ class TaskController extends Controller
                 $searchQuery->where('title', 'like', "%{$search}%")
                     ->orWhere('identifier', 'like', "%{$search}%");
             }))
-            ->orderBy(in_array($sort, ['created_at', 'due_date', 'identifier', 'title', 'status'], true) ? $sort : 'created_at', $direction)
-            ->get();
+            ->orderBy(in_array($sort, ['created_at', 'due_date', 'identifier', 'title', 'status'], true) ? $sort : 'created_at', $direction);
+        $taskPage = $taskQuery->paginate(50)->withQueryString();
+        $tasks = collect($taskPage->items());
 
         $selectedTask = null;
         $taskDetail = null;
@@ -121,19 +123,32 @@ class TaskController extends Controller
             }
         }
 
-        $scheduledTasks = $tasks->filter(fn (Task $task): bool => $task->getRawOriginal('due_date') !== null)->values();
-
         return Inertia::render('tasks/Index', [
             'workspace' => $workspace->only(['id', 'name']),
             'project' => $project->only(['id', 'name', 'identifier', 'archived_at']),
             'tasks' => $tasks->map(fn (Task $task): array => $this->taskSummary($task))->values(),
-            'scheduledTasks' => $scheduledTasks->map(fn (Task $task): array => $this->taskSummary($task))->values(),
+            ...(in_array($view, ['calendar', 'gantt'], true) ? [
+                'scheduledTasks' => $tasks
+                    ->filter(fn (Task $task): bool => $task->getRawOriginal('due_date') !== null)
+                    ->map(fn (Task $task): array => $this->taskSummary($task))
+                    ->values(),
+            ] : []),
             'selectedTask' => $selectedTask ? $this->taskSummary($selectedTask, true) : null,
             'taskDetail' => $taskDetail,
-            'editableTaskIds' => $tasks->filter(fn (Task $task): bool => $request->user()->can('update', $task))->modelKeys(),
+            'pagination' => [
+                'current_page' => $taskPage->currentPage(),
+                'last_page' => $taskPage->lastPage(),
+                'total' => $taskPage->total(),
+                'from' => $taskPage->firstItem(),
+                'to' => $taskPage->lastItem(),
+                'previous_url' => $taskPage->previousPageUrl(),
+                'next_url' => $taskPage->nextPageUrl(),
+            ],
+            'editableTaskIds' => $tasks->filter(fn (Task $task): bool => $request->user()->can('update', $task))->pluck('id')->values()->all(),
             'filters' => ['status' => $status, 'priority' => $priority, 'assignee' => $assignee, 'requester' => $requester, 'milestone' => $milestone, 'module' => $module, 'release' => $release, 'preset' => in_array($preset, ['mine', 'week', 'overdue', 'no_deadline', 'blocked', 'unassigned'], true) ? $preset : '', 'no_deadline' => $request->boolean('no_deadline'), 'no_evidence' => $request->boolean('no_evidence'), 'search' => $search, 'sort' => $sort, 'direction' => $direction],
             'statuses' => collect(TaskStatus::cases())->map(fn (TaskStatus $item): array => ['value' => $item->value, 'label' => $item->label()]),
             'priorities' => collect(TaskPriority::cases())->map(fn (TaskPriority $item): array => ['value' => $item->value, 'label' => $item->label()]),
+            'efforts' => collect(TaskEffort::cases())->map(fn (TaskEffort $item): array => ['value' => $item->value, 'label' => $item->label(), 'points' => $item->points()]),
             'filterMembers' => $project->memberships()->with('user:id,name,avatar')->whereIn('role', [ProjectRole::ProjectAdmin->value, ProjectRole::Contributor->value])->get()->map(fn ($membership): array => ['id' => $membership->user->id, 'name' => $membership->user->name, 'avatar' => $membership->user->avatar])->values(),
             'filterMilestones' => $project->milestones()->orderBy('name')->get(['id', 'name']),
             'filterModules' => $project->modules()->orderBy('name')->get(['id', 'name']),
@@ -294,7 +309,7 @@ class TaskController extends Controller
     /** @return array<string, mixed> */
     private function taskDetailProps(Request $request, Workspace $workspace, Project $project, Task $task, TransitionTask $transitionTask): array
     {
-        $task->load(['assignee:id,name,email,avatar', 'requester:id,name,email,avatar', 'creator:id,name,email,avatar', 'comments.user', 'attachments.uploader', 'activityLogs.actor', 'milestone', 'module', 'release', 'relations.relatedTask']);
+        $task->load(['assignee:id,name,email,avatar', 'requester:id,name,email,avatar', 'creator:id,name,email,avatar', 'milestone', 'module', 'release', 'relations.relatedTask', 'blockers.owner:id,name,email,avatar']);
         $members = $project->memberships()
             ->with('user:id,name,email')
             ->whereIn('role', [ProjectRole::ProjectAdmin->value, ProjectRole::Contributor->value])
@@ -310,9 +325,10 @@ class TaskController extends Controller
             'module' => $task->module?->only(['id', 'name', 'description']),
             'milestones' => $project->milestones()->orderBy('target_date')->orderBy('name')->get(['id', 'name', 'target_date']),
             'releases' => $project->releases()->orderByDesc('target_date')->orderBy('name')->get(['id', 'name', 'status', 'target_date']),
-            'relatedTasks' => $project->tasks()->where('tasks.id', '!=', $task->id)->orderBy('number')->get(['id', 'identifier', 'title', 'status'])->map(fn (Task $relatedTask): array => ['id' => $relatedTask->id, 'identifier' => $relatedTask->identifier, 'title' => $relatedTask->title, 'status' => $relatedTask->status->value, 'status_label' => $relatedTask->status->label()])->values(),
+            'relatedTasks' => $project->tasks()->where('tasks.id', '!=', $task->id)->orderBy('number')->limit(100)->get(['id', 'identifier', 'title', 'status'])->map(fn (Task $relatedTask): array => ['id' => $relatedTask->id, 'identifier' => $relatedTask->identifier, 'title' => $relatedTask->title, 'status' => $relatedTask->status->value, 'status_label' => $relatedTask->status->label()])->values(),
             'relations' => $task->relations->map(fn (TaskRelation $relation): array => ['id' => $relation->id, 'type' => (string) $relation->getRawOriginal('type'), 'type_label' => TaskRelationType::from((string) $relation->getRawOriginal('type'))->label(), 'related_task' => $this->taskSummary($relation->relatedTask)])->values(),
-            'comments' => $task->comments()->with('user')->get()->map(fn ($comment): array => [
+            'blockers' => $task->blockers->map(fn ($blocker): array => ['id' => $blocker->id, 'type' => $blocker->type, 'description' => $blocker->description, 'help_needed' => $blocker->help_needed, 'waiting_on' => $blocker->waiting_on, 'target_date' => $blocker->target_date?->toDateString(), 'status' => $blocker->status, 'opened_at' => $blocker->opened_at?->toIso8601String(), 'resolved_at' => $blocker->resolved_at?->toIso8601String(), 'resolution_note' => $blocker->resolution_note, 'owner' => $blocker->owner?->only(['id', 'name', 'email', 'avatar'])])->values(),
+            'comments' => $task->comments()->with('user')->latest('created_at')->limit(50)->get()->map(fn ($comment): array => [
                 'id' => $comment->id,
                 'body' => $comment->body,
                 'edited_at' => $comment->getRawOriginal('edited_at') ? CarbonImmutable::parse((string) $comment->getRawOriginal('edited_at'))->toIso8601String() : null,
@@ -320,7 +336,7 @@ class TaskController extends Controller
                 'user' => $comment->user?->only(['id', 'name', 'email']),
                 'can_delete' => $comment->user_id === $request->user()->getKey() || $request->user()->can('update', $task),
             ])->values(),
-            'attachments' => $task->attachments()->with('uploader')->get()->map(fn ($attachment): array => [
+            'attachments' => $task->attachments()->with('uploader')->latest('created_at')->limit(50)->get()->map(fn ($attachment): array => [
                 'id' => $attachment->id,
                 'original_name' => $attachment->original_name,
                 'mime_type' => $attachment->mime_type,
@@ -328,7 +344,7 @@ class TaskController extends Controller
                 'created_at' => $attachment->created_at?->toIso8601String(),
                 'uploader' => $attachment->uploader?->only(['id', 'name', 'avatar']),
             ])->values(),
-            'activities' => $task->activityLogs()->with('actor')->latest('created_at')->get()->map(fn ($activity): array => [
+            'activities' => $task->activityLogs()->with('actor')->latest('created_at')->limit(50)->get()->map(fn ($activity): array => [
                 'id' => $activity->id,
                 'action' => $activity->action,
                 'description' => $activity->description,
@@ -414,6 +430,9 @@ class TaskController extends Controller
             'status_label' => $status->label(),
             'priority' => $priority?->value,
             'priority_label' => $priority?->label(),
+            'effort' => $task->effort?->value,
+            'effort_label' => $task->effort?->label(),
+            'effort_points' => $task->effort?->points(),
             'assignee' => $task->assignee?->only(['id', 'name', 'email', 'avatar']),
             'requester' => $task->requester?->only(['id', 'name', 'email', 'avatar']),
             'creator' => $detail ? $task->creator?->only(['id', 'name', 'email']) : null,

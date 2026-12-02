@@ -5,7 +5,6 @@ namespace App\Actions\Projects;
 use App\Actions\Activity\RecordActivity;
 use App\Actions\Audit\RecordAuditLog;
 use App\Enums\ProjectRole;
-use App\Enums\ProjectStatus;
 use App\Enums\ProjectVisibility;
 use App\Models\Project;
 use App\Models\User;
@@ -35,7 +34,6 @@ final class CreateProject
                 'identifier' => strtoupper((string) $attributes['identifier']),
                 'description' => $attributes['description'] ?? null,
                 'visibility' => $attributes['visibility'] ?? ProjectVisibility::Unit,
-                'status' => $attributes['status'] ?? ProjectStatus::Draft,
                 'project_lead_id' => $attributes['project_lead_id'] ?? $creator->getKey(),
                 'default_assignee_id' => $attributes['default_assignee_id'] ?? null,
                 'created_by_id' => $creator->getKey(),
@@ -73,7 +71,7 @@ final class CreateProject
                 action: 'project.created',
                 actor: $creator,
                 workspace: $workspace,
-                after: $project->only(['name', 'identifier', 'visibility', 'status', 'unit_id']),
+                after: $project->only(['name', 'identifier', 'visibility', 'unit_id']),
             );
             $this->recordActivity->handle($project, 'project.created', $creator, $workspace, 'Project dibuat.', ['identifier' => $project->identifier]);
 

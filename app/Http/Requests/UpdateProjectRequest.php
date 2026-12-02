@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests;
 
-use App\Enums\ProjectStatus;
 use App\Enums\ProjectVisibility;
 use App\Models\Project;
 use App\Models\Workspace;
@@ -35,7 +34,6 @@ class UpdateProjectRequest extends FormRequest
             'unit_id' => ['required', 'string', Rule::exists('units', 'id')],
             'description' => ['nullable', 'string', 'max:10000'],
             'visibility' => ['required', Rule::enum(ProjectVisibility::class)],
-            'status' => ['required', Rule::enum(ProjectStatus::class)],
             'project_lead_id' => ['nullable', 'integer', Rule::exists('users', 'id')],
             'default_assignee_id' => ['nullable', 'integer', Rule::exists('users', 'id')],
             'start_date' => ['nullable', 'date'],
@@ -75,7 +73,6 @@ class UpdateProjectRequest extends FormRequest
             'unit_id.required' => 'Unit utama wajib dipilih.',
             'unit_id.exists' => 'Unit yang dipilih tidak ditemukan.',
             'visibility.enum' => 'Visibility Project tidak valid.',
-            'status.enum' => 'Status Project tidak valid.',
             'target_date.after_or_equal' => 'Target selesai tidak boleh sebelum tanggal mulai.',
         ];
     }

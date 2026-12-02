@@ -55,7 +55,7 @@ Tim Development, Infra, dan Operasional dapat mengelola seluruh pekerjaan Projec
 
 `User` adalah identitas akun operasional, bukan role permission yang berdiri sendiri. Role login tidak menggantikan role Project.
 
-Auditor tidak boleh membuat, mengubah, menghapus, mengarsipkan, atau mengubah permission. Auditor dapat membaca objek dan mengunduh bukti yang berada dalam scope audit.
+Auditor adalah deny-write override: tidak boleh membuat, mengubah, menghapus, mengarsipkan, mengubah permission, menambah komentar, menambah attachment, atau mengubah Saved View. Auditor hanya dapat membaca objek dan mengunduh bukti yang berada dalam scope audit.
 
 ### 5.2 Project role
 
@@ -66,7 +66,18 @@ Auditor tidak boleh membuat, mengubah, menghapus, mengarsipkan, atau mengubah pe
 
 Satu user dapat menjadi anggota beberapa Unit dan memiliki Project role yang berbeda pada setiap Project.
 
-### 5.3 Penugasan yang bukan role
+### 5.3 Urutan penentuan akses
+
+Semua akses mengikuti urutan berikut:
+
+1. **System Role** menentukan batas global akun. Auditor selalu read-only.
+2. **Unit membership** menentukan akses organisasi dan Project yang dapat dibuat atau dikelola.
+3. **Project membership** menentukan akses kerja di dalam Project.
+4. **Designation** seperti Project Lead, Unit Lead, dan PIC Task hanya menambahkan tanggung jawab atau konteks; designation tidak otomatis memberikan seluruh permission role.
+
+Role yang lebih tinggi pada satu scope tidak mengubah role pada scope lain. Project Lead, misalnya, tidak otomatis menjadi Project Admin.
+
+### 5.4 Penugasan yang bukan role
 
 - Project Lead adalah penanggung jawab pelaksanaan Project.
 - PIC Task adalah penanggung jawab Task tertentu.
@@ -197,7 +208,7 @@ Default Assignee bersifat opsional pada Project.
 Workflow standar MVP:
 
 ```text
-Permintaan → Backlog → Todo → In Progress → In Review → Done
+Permintaan → Backlog → In Progress → In Review → Done
 ```
 
 Status tambahan:
@@ -454,7 +465,7 @@ Pembagian ini adalah urutan delivery. Model data dan permission harus tetap disi
 - tanda tangan elektronik;
 - analitik lanjutan;
 - automasi workflow bebas;
-- Unit Admin atau Unit Lead khusus.
+- Unit Admin khusus.
 
 ## 19. Kriteria keberhasilan pilot
 
@@ -489,3 +500,68 @@ Sidebar area Pekerjaan menggunakan struktur berikut agar user memahami ruang ker
 - Project: Task, Views, Pages, Cycles, Modules, Intake, Releases, Milestone, Pembaruan Project, Activity Log, dan Pengaturan Project.
 
 Fitur yang belum diimplementasikan boleh tampil pada shell navigasi sebagai `Segera hadir`, tetapi tidak boleh menjadi tombol atau link yang mengarah ke halaman palsu.
+
+## 21. Performance Workspace pasca-MVP
+
+Performance Workspace adalah perluasan pasca-MVP yang tetap menggunakan Unit, Project, Task, Activity Log, Audit Log, notifikasi, Saved View, dan Project Update yang sudah ada.
+
+### 21.1 Tujuan
+
+- membantu user menentukan pekerjaan yang perlu dikerjakan sekarang;
+- membantu tim menemukan risiko, blocker, dan kebutuhan bantuan;
+- membantu perusahaan memahami pola delivery, flow, quality, dan planning tanpa menjadikan data sebagai pengawasan aktivitas;
+- menyediakan konteks untuk percakapan kinerja, bukan KPI Score tunggal.
+
+### 21.2 Keputusan waktu dan kapasitas
+
+- satu user hanya memiliki satu People Manager aktif pada satu waktu;
+- satu Unit dapat memiliki lebih dari satu Unit Lead;
+- effort Task memakai XS, S, M, L, dan XL dengan poin awal 1, 2, 3, 5, dan 8;
+- kapasitas default adalah 20 poin per minggu kerja;
+- minggu kerja dimulai Senin;
+- timezone default untuk pilot Indonesia adalah `Asia/Jakarta`;
+- kapasitas bukan target kinerja dan dapat dikalibrasi per user, Unit, periode kerja, cuti, atau tanggung jawab lain.
+
+### 21.3 Privacy dan visibility
+
+- check-in personal hanya dapat dibaca user dan People Manager sesuai hubungan aktif;
+- Project Lead tidak otomatis dapat membaca check-in atau Weekly Review personal;
+- Goal pengembangan dapat disembunyikan dari Project Lead;
+- manager note dapat dibaca user setelah disimpan;
+- v1 tidak menyediakan hidden manager note;
+- Admin mengelola akses dan konfigurasi, tetapi tidak otomatis membaca catatan personal;
+- akses sensitif wajib diaudit.
+
+### 21.4 Retensi dan koreksi
+
+- check-in disimpan selama 12 bulan;
+- Weekly Review dan manager note disimpan selama 24 bulan;
+- check-in dapat diedit sampai akhir hari kalender berikutnya dalam timezone user;
+- setelah periode edit berakhir, koreksi dilakukan melalui amendment yang mempertahankan histori awal;
+- retention tidak boleh menghapus data tanpa aturan migrasi, audit, atau kebijakan penghapusan yang jelas.
+
+### 21.5 Modul pasca-MVP
+
+- Ruang Kerja Saya dan Daily Plan;
+- rekomendasi prioritas dengan alasan;
+- effort dan capacity;
+- blocker dan help request;
+- Team Coordination dan workload;
+- Halaman Saya dan Profil Kerja Anggota;
+- daily check-in;
+- Weekly Review;
+- personal goal;
+- Performance Insight;
+- Insight Unit.
+
+### 21.6 Guardrail performance
+
+- tidak ada leaderboard individu;
+- tidak ada pemantauan waktu online, aktivitas layar, atau gerakan user;
+- jumlah Task bukan satu-satunya indikator;
+- blocked time tidak otomatis dibaca sebagai kegagalan PIC;
+- insight harus memiliki periode, scope, sumber data, dan tingkat kelengkapan;
+- tren tidak ditampilkan sebelum minimal empat minggu lengkap, volume data minimum, effort coverage minimal 70%, dan status event coverage minimal 80%;
+- jika data belum cukup, UI menampilkan `Data belum cukup untuk melihat tren`.
+
+Pilot pertama menggunakan Unit Development. Performance Insight formal tidak digunakan sebagai appraisal sebelum hasil pilot, kualitas data, privacy, dan bias indikator ditinjau.

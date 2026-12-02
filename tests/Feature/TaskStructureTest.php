@@ -12,7 +12,7 @@ function structureContext(): array
     $workspace = app(CreateWorkspace::class)->handle($owner, 'Engineering', 'Asia/Jakarta');
     $project = app(CreateProject::class)->handle($owner, $workspace, [
         'name' => 'Portal Internal', 'identifier' => 'PORTAL', 'unit_id' => $workspace->units->first()->id,
-        'visibility' => 'workspace', 'status' => 'active',
+        'visibility' => 'workspace',
     ]);
 
     return [$owner, $workspace, $project];

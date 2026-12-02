@@ -31,7 +31,10 @@ class MyTaskController extends Controller
 
         $unitIds = $unit ? collect([$unit->id]) : $user->unitMemberships()->pluck('unit_id');
 
-        return $this->render($user, $unitIds, $unit);
+        $view = $request->string('view', 'all')->toString();
+        $view = in_array($view, ['all', 'today', 'week', 'unscheduled', 'waiting', 'blocked', 'overdue', 'completed'], true) ? $view : 'all';
+
+        return $this->render($user, $unitIds, $unit, $view);
     }
 
     public function unit(Unit $unit): RedirectResponse
@@ -44,7 +47,7 @@ class MyTaskController extends Controller
     /**
      * @param  Collection<int, string>  $unitIds
      */
-    private function render(User $user, Collection $unitIds, ?Unit $unit): Response
+    private function render(User $user, Collection $unitIds, ?Unit $unit, string $view): Response
     {
         $projects = Project::query()
             ->visibleTo($user)
@@ -53,20 +56,48 @@ class MyTaskController extends Controller
             ->with(['unit:id,name', 'workspace:id,name'])
             ->get(['id', 'workspace_id', 'unit_id', 'name', 'identifier']);
 
-        $tasks = Task::query()
+        $baseTaskQuery = Task::query()
             ->where('assignee_id', $user->id)
-            ->whereIn('project_id', $projects->pluck('id'))
-            ->with(['project:id,workspace_id,unit_id,name,identifier', 'project.unit:id,name', 'labels:id,name,color'])
+            ->whereIn('project_id', $projects->pluck('id'));
+
+        $now = CarbonImmutable::now('Asia/Jakarta');
+        $today = $now->toDateString();
+        $weekStart = $now->startOfWeek(CarbonImmutable::MONDAY)->toDateString();
+        $weekEnd = $now->endOfWeek(CarbonImmutable::SUNDAY)->toDateString();
+        $applyView = function ($query, string $requestedView) use ($today, $weekStart, $weekEnd): mixed {
+            return match ($requestedView) {
+                'today' => $query->whereHas('dailyPlanItems', fn ($planItemQuery) => $planItemQuery
+                    ->where('state', '!=', 'removed')
+                    ->whereHas('dailyPlan', fn ($dailyPlanQuery) => $dailyPlanQuery->whereDate('plan_date', $today))),
+                'week' => $query->whereHas('dailyPlanItems', fn ($planItemQuery) => $planItemQuery
+                    ->where('state', '!=', 'removed')
+                    ->whereHas('dailyPlan', fn ($dailyPlanQuery) => $dailyPlanQuery->whereBetween('plan_date', [$weekStart, $weekEnd]))),
+                'unscheduled' => $query->whereDoesntHave('dailyPlanItems', fn ($planItemQuery) => $planItemQuery
+                    ->where('state', '!=', 'removed')
+                    ->whereHas('dailyPlan', fn ($dailyPlanQuery) => $dailyPlanQuery->whereBetween('plan_date', [$weekStart, $weekEnd]))),
+                'waiting' => $query->whereHas('blockers', fn ($blockerQuery) => $blockerQuery->where('status', 'active')->whereNotNull('waiting_on')),
+                'blocked' => $query->where(function ($blockedQuery): void {
+                    $blockedQuery->where('status', TaskStatus::Blocked->value)
+                        ->orWhereHas('blockers', fn ($blockerQuery) => $blockerQuery->where('status', 'active'));
+                }),
+                'overdue' => $query->whereNotNull('due_date')->whereDate('due_date', '<', $today)->whereNotIn('status', [TaskStatus::Done->value, TaskStatus::Canceled->value]),
+                'completed' => $query->where('status', TaskStatus::Done->value),
+                default => $query,
+            };
+        };
+        $taskPage = $applyView(clone $baseTaskQuery, $view)
+            ->with(['project:id,workspace_id,unit_id,name,identifier', 'project.unit:id,name', 'labels:id,name,color', 'dailyPlanItems.dailyPlan', 'blockers'])
             ->orderByRaw('due_date is null')
             ->orderBy('due_date')
             ->orderByDesc('created_at')
-            ->get();
-
-        $now = CarbonImmutable::now();
-        $activeTasks = $tasks->filter(fn (Task $task): bool => ! in_array((string) $task->getRawOriginal('status'), [TaskStatus::Done->value, TaskStatus::Canceled->value], true));
+            ->paginate(50)
+            ->withQueryString();
+        $tasks = collect($taskPage->items());
+        $activeTasksCount = (clone $baseTaskQuery)->whereNotIn('status', [TaskStatus::Done->value, TaskStatus::Canceled->value])->count();
 
         return Inertia::render('MyTasks', [
             'scope' => $unit ? 'unit' : 'global',
+            'view' => $view,
             'unit' => $unit?->only(['id', 'name', 'workspace_id']),
             'units' => $user->units()->with('workspace:id,name')->orderBy('name')->get(['units.id', 'units.name', 'units.workspace_id'])->map(fn (Unit $availableUnit): array => [
                 'id' => $availableUnit->id,
@@ -75,11 +106,21 @@ class MyTaskController extends Controller
                 'workspace_name' => $availableUnit->workspace?->name,
             ])->values(),
             'tasks' => $tasks->map(fn (Task $task): array => $this->taskSummary($task))->values(),
+            'views' => collect(['all', 'today', 'week', 'unscheduled', 'waiting', 'blocked', 'overdue', 'completed'])->mapWithKeys(fn (string $item): array => [$item => $applyView(clone $baseTaskQuery, $item)->count()]),
             'stats' => [
-                'total' => $tasks->count(),
-                'active' => $activeTasks->count(),
-                'overdue' => $activeTasks->filter(fn (Task $task): bool => $task->due_date?->lt($now->toDateString()) ?? false)->count(),
-                'completed' => $tasks->filter(fn (Task $task): bool => $task->getRawOriginal('status') === TaskStatus::Done->value)->count(),
+                'total' => (clone $baseTaskQuery)->count(),
+                'active' => $activeTasksCount,
+                'overdue' => $applyView(clone $baseTaskQuery, 'overdue')->count(),
+                'completed' => $applyView(clone $baseTaskQuery, 'completed')->count(),
+            ],
+            'pagination' => [
+                'current_page' => $taskPage->currentPage(),
+                'last_page' => $taskPage->lastPage(),
+                'total' => $taskPage->total(),
+                'from' => $taskPage->firstItem(),
+                'to' => $taskPage->lastItem(),
+                'previous_url' => $taskPage->previousPageUrl(),
+                'next_url' => $taskPage->nextPageUrl(),
             ],
         ]);
     }
@@ -103,6 +144,11 @@ class MyTaskController extends Controller
             'project_name' => $task->project->name,
             'project_identifier' => $task->project->identifier,
             'unit_name' => $task->project->unit?->name,
+            'effort' => $task->effort?->value,
+            'effort_label' => $task->effort?->label(),
+            'effort_points' => $task->effort?->points(),
+            'planned_today' => $task->dailyPlanItems->contains(fn ($item): bool => $item->dailyPlan?->plan_date?->isToday() === true && $item->state !== 'removed'),
+            'has_active_blocker' => $task->blockers->contains('status', 'active'),
         ];
     }
 }

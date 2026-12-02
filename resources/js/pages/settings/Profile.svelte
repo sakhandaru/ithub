@@ -19,13 +19,14 @@
     import Heading from '@/components/Heading.svelte';
     import InputError from '@/components/InputError.svelte';
     import TextLink from '@/components/TextLink.svelte';
-    import UserAvatar from '@/components/UserAvatar.svelte';
+    import PersonChip from '@/components/PersonChip.svelte';
     import { Button } from '@/components/ui/button';
     import { Input } from '@/components/ui/input';
     import { Label } from '@/components/ui/label';
     import { send } from '@/routes/verification';
 
     const user = $derived(page.props.auth.user);
+    const usesGoogleLogin = $derived(Boolean(page.props.usesGoogleLogin));
 </script>
 
 <AppHead title="Pengaturan profil" />
@@ -40,8 +41,8 @@
     />
 
     <div class="mt-5 flex items-center gap-3 border-t border-border/70 pt-5">
-        <UserAvatar user={user} size="size-8" label={false} />
-        <div class="min-w-0"><p class="truncate text-sm font-medium">{user.name}</p><p class="truncate text-xs text-muted-foreground">{user.email}</p></div>
+        <PersonChip user={user} size="size-8" />
+        <p class="truncate text-xs text-muted-foreground">{user.email}</p>
     </div>
 
     <Form
@@ -79,10 +80,14 @@
                     name="email"
                     class="mt-1 block w-full"
                     value={user.email}
+                    readonly={usesGoogleLogin}
                     required
                     autocomplete="username"
                     placeholder="Alamat email"
                 />
+                {#if usesGoogleLogin}
+                    <p class="text-xs text-muted-foreground">Email login dikelola oleh akun Google Anda.</p>
+                {/if}
                 <InputError class="mt-2" message={errors.email} />
             </div>
 

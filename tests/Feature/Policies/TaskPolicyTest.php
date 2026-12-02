@@ -16,7 +16,6 @@ test('project contributors can create tasks but viewers cannot', function () {
         'identifier' => 'PORTAL',
         'unit_id' => $workspace->units->first()->id,
         'visibility' => 'workspace',
-        'status' => 'active',
     ]);
     foreach ([$contributor, $viewer] as $user) {
         $workspace->memberships()->create(['user_id' => $user->id, 'role' => 'member', 'invited_by_id' => $owner->id, 'joined_at' => now()]);

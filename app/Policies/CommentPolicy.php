@@ -20,11 +20,14 @@ class CommentPolicy
 
     public function update(User $user, Comment $comment): bool
     {
-        return $comment->user_id === $user->getKey() && $user->can('comment', $comment->task);
+        return $user->canMutate()
+            && $comment->user_id === $user->getKey()
+            && $user->can('comment', $comment->task);
     }
 
     public function delete(User $user, Comment $comment): bool
     {
-        return $comment->user_id === $user->getKey() || $user->can('update', $comment->task);
+        return $user->canMutate()
+            && ($comment->user_id === $user->getKey() || $user->can('update', $comment->task));
     }
 }

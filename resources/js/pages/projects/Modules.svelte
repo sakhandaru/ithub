@@ -32,10 +32,10 @@
     let selectedRelease = $state('');
     const progressSegmentCount = 90;
     const filteredModules = modules;
-    const statusColors: Record<string, string> = { backlog: 'bg-slate-400', todo: 'bg-indigo-500', in_progress: 'bg-amber-500', review: 'bg-violet-500', done: 'bg-emerald-500', blocked: 'bg-rose-500', canceled: 'bg-slate-700' };
-    const statusOrder = ['backlog', 'todo', 'in_progress', 'review', 'done', 'blocked', 'canceled'];
-    const statusLabels: Record<string, string> = { backlog: 'Backlog', todo: 'Todo', in_progress: 'In Progress', review: 'Review', done: 'Done', blocked: 'Blocked', canceled: 'Canceled' };
-    const statusBadgeColors: Record<string, string> = { backlog: 'text-slate-600 dark:text-slate-300', todo: 'text-indigo-700 dark:text-indigo-300', in_progress: 'text-amber-700 dark:text-amber-300', review: 'text-violet-700 dark:text-violet-300', done: 'text-emerald-700 dark:text-emerald-300', blocked: 'text-rose-700 dark:text-rose-300', canceled: 'text-slate-700 dark:text-slate-300' };
+    const statusColors: Record<string, string> = { backlog: 'bg-slate-400', in_progress: 'bg-amber-500', review: 'bg-violet-500', done: 'bg-emerald-500', blocked: 'bg-rose-500', canceled: 'bg-slate-700' };
+    const statusOrder = ['backlog', 'in_progress', 'review', 'done', 'blocked', 'canceled'];
+    const statusLabels: Record<string, string> = { backlog: 'Backlog', in_progress: 'In Progress', review: 'Review', done: 'Done', blocked: 'Blocked', canceled: 'Canceled' };
+    const statusBadgeColors: Record<string, string> = { backlog: 'text-slate-600 dark:text-slate-300', in_progress: 'text-amber-700 dark:text-amber-300', review: 'text-violet-700 dark:text-violet-300', done: 'text-emerald-700 dark:text-emerald-300', blocked: 'text-rose-700 dark:text-rose-300', canceled: 'text-slate-700 dark:text-slate-300' };
     const activeStatuses = (module: Module): string[] => statusOrder.filter((status) => module.status_counts[status] > 0);
     function confirmRemoval(event: SubmitEvent, name: string): void { if (!window.confirm(`Hapus modul ${name}?`)) event.preventDefault(); }
 </script>

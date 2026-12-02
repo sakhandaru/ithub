@@ -17,11 +17,15 @@ class AttachmentPolicy
 
     public function create(User $user, Task $task): bool
     {
-        return $user->can('attach', $task);
+        return $user->canMutate() && $user->can('attach', $task);
     }
 
     public function delete(User $user, Attachment $attachment): bool
     {
+        if (! $user->canMutate()) {
+            return false;
+        }
+
         $parent = $attachment->task ?? $attachment->project;
 
         return $attachment->uploaded_by_id === $user->getKey() || $user->can('update', $parent);

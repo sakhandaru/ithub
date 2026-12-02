@@ -13,7 +13,6 @@ test('the legacy inbox route redirects to backlog tasks', function () {
         'identifier' => 'PORTAL',
         'unit_id' => $workspace->units->first()->id,
         'visibility' => 'workspace',
-        'status' => 'active',
     ]);
     $backlogTask = app(CreateTask::class)->handle($owner, $project, ['title' => 'Task backlog']);
     $backlogTask->update(['status' => 'backlog']);

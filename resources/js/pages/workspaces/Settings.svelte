@@ -18,7 +18,8 @@
     import DataTable from '@/components/DataTable.svelte';
     import PageHeader from '@/components/PageHeader.svelte';
     import InputError from '@/components/InputError.svelte';
-    import UserAvatar from '@/components/UserAvatar.svelte';
+    import PersonChip from '@/components/PersonChip.svelte';
+    import PersonSelect from '@/components/PersonSelect.svelte';
     import { Button } from '@/components/ui/button';
     import { Input } from '@/components/ui/input';
     import { Label } from '@/components/ui/label';
@@ -94,7 +95,7 @@
         breadcrumbs={[{ label: workspace.name, href: toUrl(dashboard()) }, { label: 'Setelan' }]}
     >
         {#snippet actions()}
-            {#each [{ key: 'members', label: 'Anggota' }, { key: 'units', label: 'Unit' }, { key: 'access', label: 'Akses & role' }] as item}
+            {#each [{ key: 'members', label: 'Anggota' }, { key: 'units', label: 'Unit' }, { key: 'access', label: 'Role Unit' }] as item}
                 <Button variant="outline" class="h-7 shrink-0 border-border/80 bg-background px-2.5 text-xs {activeSection === item.key ? 'text-foreground' : 'text-muted-foreground'}" asChild>
                     {#snippet children(props)}<Link href={settingsUrl(item.key as SettingsSection)} {...props}>{item.label}</Link>{/snippet}
                 </Button>
@@ -139,7 +140,7 @@
             <section id="members" class="rounded-lg border border-border/70 bg-card p-4 sm:p-5">
                 <div class="mb-5">
                     <h2 class="text-base font-semibold">Anggota Workspace</h2>
-                    <p class="mt-1 text-sm text-muted-foreground">Tambahkan user yang sudah terdaftar dan atur role mereka.</p>
+                    <p class="mt-1 text-sm text-muted-foreground">Tambahkan user yang sudah terdaftar dan atur role Unit mereka.</p>
                 </div>
 
                 <Form {...WorkspaceMemberController.store.form(workspace.id)} class="mb-6 grid gap-4 rounded-md border bg-muted/20 p-4 sm:grid-cols-[minmax(0,1fr)_12rem_auto] sm:items-end">
@@ -150,7 +151,7 @@
                             <InputError message={errors.email} />
                         </div>
                         <div class="grid gap-2">
-                            <Label for="member-role">Role</Label>
+                            <Label for="member-role">Role Unit</Label>
                             <Select value={newWorkspaceRole} onValueChange={(value) => { newWorkspaceRole = value; }}>
                                 <SelectTrigger id="member-role" class="h-9 w-full rounded-md border border-border/70 bg-surface-2/70 px-3 text-sm shadow-none"><span>{assignableRoles.find((role) => role.value === newWorkspaceRole)?.label ?? 'Pilih role'}</span></SelectTrigger>
                                 <SelectContent>{#each assignableRoles as role}<SelectItem value={role.value}>{role.label}</SelectItem>{/each}</SelectContent>
@@ -167,9 +168,8 @@
                         {@const member = row.original}
                         <tr>
                                     <td class="px-4 py-3">
-                                        <div class="flex items-center gap-2.5"><UserAvatar user={member.user} size="size-6" label={false} /><div class="min-w-0"><div class="truncate font-medium">{member.user.name}</div>
-                                        <div class="text-xs text-muted-foreground">{member.user.email}</div>
-                                        </div></div>
+                                        <div class="min-w-0"><PersonChip user={member.user} size="size-6" /><div class="mt-1 text-xs text-muted-foreground">{member.user.email}</div>
+                                        </div>
                                     </td>
                                     <td class="px-4 py-3">
                                         <Form {...WorkspaceMemberController.update.form({ workspace: workspace.id, membership: member.id })} class="flex items-center gap-2">
@@ -244,8 +244,7 @@
                                     {#each unit.memberships as member (member.id)}
                                         <div class="flex items-center justify-between gap-3 rounded-md bg-muted/30 px-3 py-2 text-sm">
                                             <div class="min-w-0">
-                                                <div class="truncate font-medium">{member.user.name}</div>
-                                                <div class="truncate text-xs text-muted-foreground">{member.user.email}</div>
+                                                <PersonChip user={member.user} size="size-6" /><div class="mt-1 truncate text-xs text-muted-foreground">{member.user.email}</div>
                                             </div>
                                             <Form
                                                 {...UnitMemberController.destroy.form({ workspace: workspace.id, unit: unit.id, membership: member.id })}
@@ -265,12 +264,7 @@
                                     {#snippet children({ errors, processing })}
                                         <div class="grid flex-1 gap-2">
                                             <Label for={`member-${unit.id}`}>Tambah anggota Unit</Label>
-                                            <select id={`member-${unit.id}`} name="user_id" class="h-11 rounded-md border border-input bg-background px-3 text-sm" required>
-                                                <option value="">Pilih anggota Unit</option>
-                                                {#each memberships as member (member.id)}
-                                                    <option value={member.user.id}>{member.user.name} · {member.user.email}</option>
-                                                {/each}
-                                            </select>
+                                            <PersonSelect id={`member-${unit.id}`} members={memberships.map((member) => member.user)} name="user_id" emptyOption={{ value: '', label: 'Pilih anggota Unit' }} placeholder="Pilih anggota Unit" class="h-11 text-sm" />
                                             <InputError message={errors.user_id} />
                                         </div>
                                         <Button type="submit" variant="outline" class="min-h-11" disabled={processing}>Tambah anggota</Button>

@@ -45,8 +45,12 @@ class UnitMembershipPolicy
      */
     public function delete(User $user, UnitMembership $unitMembership): bool
     {
-        if ($user->isAdmin()) {
+        if ($user->canMutate() && $user->isAdmin()) {
             return true;
+        }
+
+        if (! $user->canMutate()) {
+            return false;
         }
 
         $membership = $unitMembership->unit->workspace->memberships()->whereBelongsTo($user)->first();

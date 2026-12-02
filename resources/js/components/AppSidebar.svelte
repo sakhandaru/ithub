@@ -24,6 +24,7 @@
     import { Sidebar, SidebarTrigger, useSidebar } from '@/components/ui/sidebar';
     import { currentUrlState } from '@/lib/currentUrl.svelte';
     import { dashboard } from '@/routes';
+    import performanceRoutes from '@/routes/performance';
     import { myTasks as globalMyTasks } from '@/routes';
     import { dashboard as unitDashboard } from '@/routes/units';
     import { edit as editAppearance } from '@/routes/appearance';
@@ -55,6 +56,7 @@
 
     const url = currentUrlState();
     const { isMobile, state: sidebarState, setOpen, setOpenMobile } = useSidebar();
+    const workspaceContext = $derived(page.props.workspaceContext);
     const unitContext = $derived(page.props.unitContext);
     const projectContext = $derived(page.props.projectContext);
     let expandedProjectId = $state<string | null>(null);
@@ -67,11 +69,12 @@
     let resizeStartX = 0;
     let resizeStartWidth = 304;
     let isResizing = $state(false);
-    const isWorkspaceSettings = $derived(url.currentUrl.startsWith('/workspaces/') && url.currentUrl.endsWith('/settings'));
+    const isWorkspaceSettings = $derived(/^\/workspaces\/[^/]+\/settings(?:\?.*)?$/.test(url.currentUrl));
     const isUnitSettings = $derived(url.currentUrl.startsWith('/units/') && url.currentUrl.endsWith('/settings'));
     const isProjectSettings = $derived(url.currentUrl.includes('/projects/') && url.currentUrl.endsWith('/settings'));
     const isAdminManagement = $derived(url.currentUrl.startsWith('/admin'));
-    const isSettings = $derived(url.currentUrl.startsWith('/settings') || isAdminManagement);
+    const isSettings = $derived(url.currentUrl.startsWith('/settings') || isAdminManagement || isWorkspaceSettings);
+    const isAccountSettings = $derived(url.currentUrl.startsWith('/settings'));
     const isAdmin = $derived(page.props.auth?.user?.system_role === 'admin');
     const isDashboardActive = $derived(url.isCurrentUrl(dashboard(), url.currentUrl) && !isSettings);
     const isUnitDashboardActive = $derived(url.currentUrl.startsWith('/units/') && url.currentUrl.endsWith('/dashboard'));
@@ -88,8 +91,10 @@
     const myTasksUnitId = $derived(new URL(url.currentUrl, 'http://localhost').searchParams.get('unit'));
     const isGlobalMyTasksActive = $derived(url.currentUrl.startsWith('/my-tasks') && !myTasksUnitId);
     const isUnitMyTasksActive = $derived(url.currentUrl.startsWith('/my-tasks') && !!myTasksUnitId);
+    const canManageTeam = $derived(Boolean(page.props.canManageTeam));
+    const isPerformanceTeamActive = $derived(url.currentUrl.startsWith('/performance/team'));
     const isUnitAnalyticsActive = $derived(url.currentUrl.endsWith('/analytics'));
-    const contextAreaLabel = $derived(isAdminManagement ? 'Administrasi' : 'Pekerjaan');
+    const contextAreaLabel = $derived(isAdminManagement ? 'Administrasi' : isSettings ? 'Setelan' : 'Pekerjaan');
 
     $effect(() => {
         if (!projectAccordionInitialized && projectContext.active?.id) {
@@ -177,7 +182,7 @@
                 </Link>
                 {#if isAdmin}
                     <Link
-                        href={toUrl(AdminManagementController.url('users'))}
+                        href={toUrl(AdminManagementController.url('overview'))}
                         class="relative flex size-10 items-center justify-center rounded-md hover:bg-sidebar-accent/50 focus-visible:ring-2 focus-visible:ring-sidebar-ring {isAdminManagement
                             ? 'text-sidebar-foreground'
                             : 'text-muted-foreground'}"
@@ -196,15 +201,15 @@
 
                 <Link
                     href={toUrl(editProfile())}
-                    class="relative flex size-10 items-center justify-center rounded-md hover:bg-sidebar-accent/50 focus-visible:ring-2 focus-visible:ring-sidebar-ring {isSettings
+                    class="relative flex size-10 items-center justify-center rounded-md hover:bg-sidebar-accent/50 focus-visible:ring-2 focus-visible:ring-sidebar-ring {isAccountSettings
                         ? 'text-sidebar-foreground'
                         : 'text-muted-foreground'}"
                     aria-label="Pengaturan"
-                    aria-current={isSettings ? 'page' : undefined}
+                    aria-current={isAccountSettings ? 'page' : undefined}
                     title="Pengaturan"
                     onclick={closeMobileNavigation}
                 >
-                    {#if isSettings}
+                    {#if isAccountSettings}
                         <span class="absolute inset-y-2 left-0 w-0.5 rounded-r bg-sidebar-primary" aria-hidden="true"></span>
                     {/if}
                     <Settings class="size-5" aria-hidden="true" />
@@ -237,13 +242,10 @@
 
             <div class="min-h-0 flex-1 overflow-y-auto px-2 py-2">
                 {#if isSettings}
-                    <p class="px-2 pb-1.5 text-xs font-medium text-muted-foreground">
-                        {isAdminManagement ? 'Administrasi' : isWorkspaceSettings ? 'Pengaturan Workspace' : isUnitSettings ? 'Pengaturan Unit' : 'Pengaturan akun'}
-                    </p>
-                    <nav class="grid gap-0.5" aria-label={isAdminManagement ? 'Administrasi' : isWorkspaceSettings ? 'Pengaturan Workspace' : isUnitSettings ? 'Pengaturan Unit' : 'Pengaturan akun'}>
+                    <nav class="grid gap-0.5" aria-label={isAdminManagement ? 'Administrasi' : isWorkspaceSettings ? 'Pengaturan Workspace' : 'Pengaturan akun'}>
                         {#if isAdminManagement}
-                            {#each [{ key: 'users', label: 'Manajemen User' }, { key: 'units', label: 'Manajemen Unit' }, { key: 'roles', label: 'Role & Akses' }, { key: 'audit-log', label: 'Audit Log' }, { key: 'system', label: 'Pengaturan Sistem' }] as item}
-                                <Link href={toUrl(AdminManagementController.url(item.key))} class="flex min-h-9 items-center gap-2.5 rounded-md px-2 text-sm hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring {url.currentUrl === `/admin/${item.key}` || (item.key === 'users' && url.currentUrl === '/admin') ? 'bg-sidebar-accent font-medium' : 'text-muted-foreground'}" aria-current={url.currentUrl === `/admin/${item.key}` || (item.key === 'users' && url.currentUrl === '/admin') ? 'page' : undefined} onclick={closeMobileNavigation}>{item.label}</Link>
+                            {#each [{ key: 'overview', label: 'Ringkasan', icon: LayoutDashboard }, { key: 'users', label: 'Pengguna', icon: UserRound }, { key: 'units', label: 'Unit', icon: Folder }, { key: 'audit-log', label: 'Audit Log', icon: ClipboardList }] as item}
+                                <Link href={toUrl(AdminManagementController.url(item.key))} class="flex min-h-9 items-center gap-2.5 rounded-md px-2 text-sm hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring {url.currentUrl === `/admin/${item.key}` || (item.key === 'overview' && url.currentUrl === '/admin') ? 'bg-sidebar-accent font-medium' : 'text-muted-foreground'}" aria-current={url.currentUrl === `/admin/${item.key}` || (item.key === 'overview' && url.currentUrl === '/admin') ? 'page' : undefined} onclick={closeMobileNavigation}><item.icon class="size-4" aria-hidden="true" />{item.label}</Link>
                             {/each}
                         {:else if isWorkspaceSettings && unitContext.active}
                             <Link
@@ -253,15 +255,6 @@
                                 onclick={closeMobileNavigation}
                             >
                                 Umum & Anggota
-                            </Link>
-                        {:else if isUnitSettings && unitContext.active}
-                            <Link
-                                href={toUrl(UnitSettingsController.url(unitContext.active.id))}
-                                class="flex min-h-9 items-center gap-2.5 rounded-md bg-sidebar-accent px-2 text-sm font-medium focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-                                aria-current="page"
-                                onclick={closeMobileNavigation}
-                            >
-                                Setelan
                             </Link>
                         {:else}
                             <Link
@@ -322,12 +315,18 @@
                         <section class="grid gap-0.5" aria-label="Pekerjaan">
                             <Link href={toUrl(dashboard())} class="flex min-h-9 items-center gap-2.5 rounded-md px-2 text-sm hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring {isDashboardActive ? 'bg-sidebar-accent font-medium' : 'text-muted-foreground'}" aria-current={isDashboardActive ? 'page' : undefined} onclick={closeMobileNavigation}>
                                 <LayoutDashboard class="size-4" aria-hidden="true" />
-                                Beranda
+                                Dashboard saya
                             </Link>
                             <Link href={toUrl(globalMyTasks())} class="flex min-h-9 items-center gap-2.5 rounded-md px-2 text-sm hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring {isGlobalMyTasksActive ? 'bg-sidebar-accent font-medium' : 'text-muted-foreground'}" aria-current={isGlobalMyTasksActive ? 'page' : undefined} onclick={closeMobileNavigation}>
                                 <UserRound class="size-4" aria-hidden="true" />
                                 Tugas saya
                             </Link>
+                            {#if canManageTeam}
+                                <Link href={toUrl(performanceRoutes.team())} class="flex min-h-9 items-center gap-2.5 rounded-md px-2 text-sm hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring {isPerformanceTeamActive ? 'bg-sidebar-accent font-medium' : 'text-muted-foreground'}" aria-current={isPerformanceTeamActive ? 'page' : undefined} onclick={closeMobileNavigation}>
+                                    <BarChart3 class="size-4" aria-hidden="true" />
+                                    Kinerja tim
+                                </Link>
+                            {/if}
                         </section>
 
                         <section class="grid gap-0.5 pt-2" aria-labelledby="unit-work-label">
@@ -339,16 +338,18 @@
                                 </Link>
                                 <Link href={toUrl(unitDashboard(unitContext.active.id))} class="flex min-h-10 items-center gap-3 rounded-md px-2.5 text-sm hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring {isUnitDashboardActive ? 'bg-sidebar-accent font-medium text-sidebar-foreground' : 'text-muted-foreground'}" aria-current={isUnitDashboardActive ? 'page' : undefined} onclick={closeMobileNavigation}>
                                     <LayoutDashboard class="size-4" aria-hidden="true" />
-                                    <span>Dasbor</span>
+                                    <span>Dashboard Unit</span>
                                 </Link>
                                 <Link href={toUrl(workspaceActivity(unitContext.active.workspace_id))} class="flex min-h-10 items-center gap-3 rounded-md px-2.5 text-sm text-muted-foreground hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring {isWorkspaceActivityActive ? 'bg-sidebar-accent font-medium text-sidebar-foreground' : ''}" aria-current={isWorkspaceActivityActive ? 'page' : undefined} onclick={closeMobileNavigation}>
                                     <Activity class="size-4" aria-hidden="true" />
                                     Aktivitas
                                 </Link>
-                            <Link href={toUrl(unitAnalytics(unitContext.active.workspace_id))} class="flex min-h-10 items-center gap-3 rounded-md px-2.5 text-sm hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring {isUnitAnalyticsActive ? 'bg-sidebar-accent font-medium text-sidebar-foreground' : 'text-muted-foreground'}" aria-current={isUnitAnalyticsActive ? 'page' : undefined} onclick={closeMobileNavigation}>
-                                <BarChart3 class="size-4" aria-hidden="true" />
-                                <span>Analitik</span>
-                            </Link>
+                            {#if unitContext.active.can_view_analytics}
+                                <Link href={toUrl(unitAnalytics(unitContext.active.workspace_id))} class="flex min-h-10 items-center gap-3 rounded-md px-2.5 text-sm hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring {isUnitAnalyticsActive ? 'bg-sidebar-accent font-medium text-sidebar-foreground' : 'text-muted-foreground'}" aria-current={isUnitAnalyticsActive ? 'page' : undefined} onclick={closeMobileNavigation}>
+                                    <BarChart3 class="size-4" aria-hidden="true" />
+                                    <span>Analitik</span>
+                                </Link>
+                            {/if}
                             <Link href={toUrl(projectsIndex(unitContext.active.workspace_id, { query: { archived: 1 } }))} class="flex min-h-10 items-center gap-3 rounded-md px-2.5 text-sm hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring {isUnitArchiveActive ? 'bg-sidebar-accent font-medium text-sidebar-foreground' : 'text-muted-foreground'}" aria-current={isUnitArchiveActive ? 'page' : undefined} onclick={closeMobileNavigation}>
                                 <Archive class="size-4" aria-hidden="true" />
                                 <span>Arsip</span>
@@ -377,7 +378,7 @@
                                             </button>
                                             {#if expandedProjectId === project.id}
                                                 <div id={`project-nav-${project.id}`} class="ml-4 grid gap-0.5 pl-1.5">
-                                                    <Link href={toUrl(projectDashboard([project.workspace_id, project.id]))} class="flex min-h-10 items-center gap-3 rounded-md px-2.5 text-sm hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring {url.currentUrl === toUrl(projectDashboard([project.workspace_id, project.id])) ? 'bg-sidebar-accent font-medium text-sidebar-foreground' : 'text-muted-foreground'}" aria-current={url.currentUrl === toUrl(projectDashboard([project.workspace_id, project.id])) ? 'page' : undefined} onclick={closeMobileNavigation}><LayoutDashboard class="size-4" aria-hidden="true" />Beranda</Link>
+                                                    <Link href={toUrl(projectDashboard([project.workspace_id, project.id]))} class="flex min-h-10 items-center gap-3 rounded-md px-2.5 text-sm hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring {url.currentUrl === toUrl(projectDashboard([project.workspace_id, project.id])) ? 'bg-sidebar-accent font-medium text-sidebar-foreground' : 'text-muted-foreground'}" aria-current={url.currentUrl === toUrl(projectDashboard([project.workspace_id, project.id])) ? 'page' : undefined} onclick={closeMobileNavigation}><LayoutDashboard class="size-4" aria-hidden="true" />Dashboard Project</Link>
                                                     <Link href={toUrl(TaskController.index({ workspace: project.workspace_id, project: project.id }))} class="flex min-h-10 items-center gap-3 rounded-md px-2.5 text-sm hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring {isTaskView ? 'bg-sidebar-accent font-medium text-sidebar-foreground' : 'text-muted-foreground'}" aria-current={isTaskView ? 'page' : undefined} onclick={closeMobileNavigation}><ListTodo class="size-4" aria-hidden="true" />Task</Link>
                                                     <Link href={toUrl(projectUpdates({ workspace: project.workspace_id, project: project.id }))} class="flex min-h-10 items-center gap-3 rounded-md px-2.5 text-sm hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring {isUpdatesActive ? 'bg-sidebar-accent font-medium text-sidebar-foreground' : 'text-muted-foreground'}" aria-current={isUpdatesActive ? 'page' : undefined} onclick={closeMobileNavigation}><Bullhorn class="size-4" aria-hidden="true" />Update</Link>
                                                     <Link href={toUrl(ProjectAttachmentController.index({ workspace: project.workspace_id, project: project.id }))} class="flex min-h-10 items-center gap-3 rounded-md px-2.5 text-sm hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring {isFilesActive ? 'bg-sidebar-accent font-medium text-sidebar-foreground' : 'text-muted-foreground'}" aria-current={isFilesActive ? 'page' : undefined} onclick={closeMobileNavigation}><Document class="size-4" aria-hidden="true" />Berkas</Link>

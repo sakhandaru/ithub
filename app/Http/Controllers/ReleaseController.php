@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Releases\UpdateRelease;
 use App\Enums\ReleaseStatus;
 use App\Enums\TaskStatus;
 use App\Http\Requests\StoreReleaseRequest;
+use App\Http\Requests\UpdateReleaseRequest;
 use App\Models\Project;
 use App\Models\Release;
 use App\Models\Workspace;
@@ -26,7 +28,7 @@ class ReleaseController extends Controller
                 'id' => $release->id, 'name' => $release->name, 'description' => $release->description,
                 'target_date' => $release->target_date?->format('Y-m-d'), 'status' => $release->status->value, 'tasks_count' => $release->tasks_count,
             ])->values(),
-            'statuses' => collect(ReleaseStatus::cases())->map(fn (ReleaseStatus $status): array => ['value' => $status->value, 'label' => str($status->value)->replace('_', ' ')->title()->toString()])->values(),
+            'statuses' => collect(ReleaseStatus::cases())->map(fn (ReleaseStatus $status): array => ['value' => $status->value, 'label' => $status->label()])->values(),
             'canManage' => Gate::allows('update', $project),
         ]);
     }
@@ -36,6 +38,15 @@ class ReleaseController extends Controller
         $project->releases()->create($request->validated());
 
         return back()->with('toast', ['type' => 'success', 'message' => 'Rilis dibuat.']);
+    }
+
+    public function update(UpdateReleaseRequest $request, Workspace $workspace, Project $project, Release $release, UpdateRelease $updateRelease): RedirectResponse
+    {
+        abort_unless($release->project_id === $project->id, 404);
+
+        $updateRelease->handle($request->user(), $release, $request->validated());
+
+        return back()->with('toast', ['type' => 'success', 'message' => 'Rilis diperbarui.']);
     }
 
     public function show(Workspace $workspace, Project $project, Release $release): Response
@@ -62,6 +73,8 @@ class ReleaseController extends Controller
                 'tasks_count' => $tasks->count(),
                 'completed_tasks_count' => $completedTasks,
             ],
+            'statuses' => collect(ReleaseStatus::cases())->map(fn (ReleaseStatus $status): array => ['value' => $status->value, 'label' => $status->label()])->values(),
+            'canManage' => Gate::allows('update', $release),
             'tasks' => $tasks->map(fn ($task): array => [
                 'id' => $task->id,
                 'identifier' => $task->identifier,

@@ -29,7 +29,7 @@ class UnitPolicy
      */
     public function create(User $user): bool
     {
-        return $user->isAdmin();
+        return $user->canMutate() && $user->isAdmin();
     }
 
     /**
@@ -37,6 +37,10 @@ class UnitPolicy
      */
     public function update(User $user, Unit $unit): bool
     {
+        if (! $user->canMutate()) {
+            return false;
+        }
+
         if ($user->isAdmin()) {
             return true;
         }

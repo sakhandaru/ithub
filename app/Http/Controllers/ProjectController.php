@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Projects\CreateProject;
-use App\Enums\ProjectStatus;
 use App\Enums\ProjectVisibility;
 use App\Enums\TaskStatus;
 use App\Http\Requests\StoreProjectRequest;
@@ -29,7 +28,6 @@ class ProjectController extends Controller
         $activeUnit = $request->user()->activeUnit;
         $activeTaskStatuses = [
             TaskStatus::Backlog->value,
-            TaskStatus::Todo->value,
             TaskStatus::InProgress->value,
             TaskStatus::Review->value,
             TaskStatus::Blocked->value,
@@ -81,7 +79,6 @@ class ProjectController extends Controller
                 'email' => $membership->user->email,
                 'avatar' => $membership->user->avatar,
             ])->values(),
-            'statuses' => collect(ProjectStatus::cases())->map(fn (ProjectStatus $status): array => ['value' => $status->value, 'label' => $status->label()]),
             'visibilities' => collect(ProjectVisibility::cases())->map(fn (ProjectVisibility $visibility): array => ['value' => $visibility->value, 'label' => $visibility->label()]),
         ];
     }
@@ -106,6 +103,11 @@ class ProjectController extends Controller
     {
         Gate::authorize('view', $project);
         $project->load('unit');
+        $activityPage = $this->projectActivityQuery($workspace, $project)
+            ->with(['actor:id,name', 'subject'])
+            ->latest('created_at')
+            ->paginate(50)
+            ->withQueryString();
 
         return Inertia::render('projects/Activity', [
             'workspace' => $workspace->only(['id', 'name']),
@@ -113,18 +115,23 @@ class ProjectController extends Controller
                 ...$this->projectSummary($project),
                 'archived_at' => $project->archived_at?->toIso8601String(),
             ],
-            'activities' => $this->projectActivityQuery($workspace, $project)
-                ->with(['actor:id,name', 'subject'])
-                ->latest('created_at')
-                ->get()
+            'activities' => $activityPage->getCollection()
                 ->map(fn ($activity): array => [
                     'id' => $activity->id,
                     'action' => $activity->action,
                     'created_at' => $activity->created_at->toIso8601String(),
                     'actor' => $activity->actor?->only(['id', 'name', 'avatar']),
                     'entity' => $activity->entityData($workspace),
-                ])
-                ->values(),
+                ])->values(),
+            'activityPagination' => [
+                'current_page' => $activityPage->currentPage(),
+                'last_page' => $activityPage->lastPage(),
+                'total' => $activityPage->total(),
+                'from' => $activityPage->firstItem(),
+                'to' => $activityPage->lastItem(),
+                'previous_url' => $activityPage->previousPageUrl(),
+                'next_url' => $activityPage->nextPageUrl(),
+            ],
         ]);
     }
 
@@ -155,7 +162,6 @@ class ProjectController extends Controller
 
         $activeStatuses = [
             TaskStatus::Backlog->value,
-            TaskStatus::Todo->value,
             TaskStatus::InProgress->value,
             TaskStatus::Review->value,
             TaskStatus::Blocked->value,
@@ -260,8 +266,6 @@ class ProjectController extends Controller
             'project_lead' => $project->projectLead?->only(['id', 'name', 'avatar']),
             'visibility' => ProjectVisibility::from((string) $project->getRawOriginal('visibility'))->value,
             'visibility_label' => ProjectVisibility::from((string) $project->getRawOriginal('visibility'))->label(),
-            'status' => $project->isArchived() ? 'archived' : ProjectStatus::from((string) $project->getRawOriginal('status'))->value,
-            'status_label' => $project->isArchived() ? 'Diarsipkan' : ProjectStatus::from((string) $project->getRawOriginal('status'))->label(),
             'start_date' => $project->start_date ? CarbonImmutable::parse((string) $project->getRawOriginal('start_date'))->toDateString() : null,
             'target_date' => $project->target_date ? CarbonImmutable::parse((string) $project->getRawOriginal('target_date'))->toDateString() : null,
             'archived' => $project->isArchived(),

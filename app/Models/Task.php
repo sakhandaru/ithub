@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\TaskEffort;
 use App\Enums\TaskPriority;
 use App\Enums\TaskStatus;
 use Database\Factories\TaskFactory;
@@ -16,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
-    'project_id', 'number', 'identifier', 'title', 'description', 'expected_outcome', 'status', 'priority',
+    'project_id', 'number', 'identifier', 'title', 'description', 'expected_outcome', 'status', 'priority', 'effort',
     'assignee_id', 'requester_id', 'created_by_id', 'start_date', 'due_date', 'blocked_reason',
     'canceled_reason', 'reopen_reason', 'completion_note', 'evidence_url', 'completed_at',
     'milestone_id',
@@ -32,6 +33,7 @@ class Task extends Model
         return [
             'status' => TaskStatus::class,
             'priority' => TaskPriority::class,
+            'effort' => TaskEffort::class,
             'start_date' => 'immutable_date',
             'due_date' => 'immutable_date',
             'completed_at' => 'immutable_datetime',
@@ -115,6 +117,24 @@ class Task extends Model
     {
         return $this->hasMany(ActivityLog::class, 'subject_id')
             ->where('subject_type', $this->getMorphClass());
+    }
+
+    /** @return HasMany<TaskStatusEvent, $this> */
+    public function statusEvents(): HasMany
+    {
+        return $this->hasMany(TaskStatusEvent::class);
+    }
+
+    /** @return HasMany<DailyPlanItem, $this> */
+    public function dailyPlanItems(): HasMany
+    {
+        return $this->hasMany(DailyPlanItem::class);
+    }
+
+    /** @return HasMany<TaskBlocker, $this> */
+    public function blockers(): HasMany
+    {
+        return $this->hasMany(TaskBlocker::class);
     }
 
     /**

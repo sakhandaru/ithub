@@ -3,6 +3,7 @@
 use App\Actions\Workspaces\CreateWorkspace;
 use App\Enums\SystemRole;
 use App\Models\User;
+use Illuminate\Support\Facades\Notification;
 
 test('only admins can access global management areas', function (): void {
     $admin = User::factory()->create(['system_role' => SystemRole::Admin]);
@@ -10,7 +11,7 @@ test('only admins can access global management areas', function (): void {
 
     $this->actingAs($admin)->get(route('admin.management', 'users'))
         ->assertOk()
-        ->assertInertia(fn ($page) => $page->component('admin/Management')->where('section', 'users'));
+        ->assertInertia(fn ($page) => $page->component('admin/Administration')->where('section', 'users'));
 
     $this->actingAs($user)->get(route('admin.management', 'users'))->assertForbidden();
 });
@@ -33,8 +34,80 @@ test('admin management units includes project and member counts', function (): v
 
     $this->actingAs($admin)->get(route('admin.management', 'units'))
         ->assertOk()
-        ->assertInertia(fn ($page) => $page->component('admin/Management')->where('section', 'units')->has('units'));
+        ->assertInertia(fn ($page) => $page->component('admin/Administration')->where('section', 'units')->has('units'));
 });
+
+test('admins can filter users and open user details', function (): void {
+    $admin = User::factory()->create(['system_role' => SystemRole::Admin]);
+    $target = User::factory()->create(['name' => 'Rina Developer', 'email' => 'rina@example.com']);
+    User::factory()->create(['name' => 'Other User', 'email' => 'other@example.com']);
+
+    $this->actingAs($admin)->get(route('admin.management', ['section' => 'users', 'search' => 'Rina', 'user' => $target->id]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('admin/Administration')
+            ->where('filters.search', 'Rina')
+            ->where('selectedUser.id', $target->id)
+            ->has('users', 1));
+});
+
+test('admins can create and update a user account', function (): void {
+    Notification::fake();
+    $admin = User::factory()->create(['system_role' => SystemRole::Admin]);
+
+    $this->actingAs($admin)->post(route('admin.users.store'), [
+        'email' => 'operator@example.com',
+        'system_role' => SystemRole::User->value,
+    ])->assertRedirect();
+
+    $user = User::query()->where('email', 'operator@example.com')->firstOrFail();
+    expect($user->is_active)->toBeTrue()
+        ->and($user->name)->toBe('operator');
+    Notification::assertNothingSent();
+
+    $this->actingAs($admin)->patch(route('admin.users.profile.update', $user), [
+        'name' => 'Updated Operator',
+        'email' => 'updated@example.com',
+    ])->assertRedirect();
+
+    expect($user->fresh()->name)->toBe('Updated Operator')
+        ->and($user->fresh()->email)->toBe('updated@example.com');
+});
+
+test('admins cannot deactivate themselves or the last active admin', function (): void {
+    $admin = User::factory()->create(['system_role' => SystemRole::Admin]);
+    $otherAdmin = User::factory()->create(['system_role' => SystemRole::Admin]);
+
+    $this->actingAs($admin)->patch(route('admin.users.status.update', $admin), ['is_active' => false])
+        ->assertSessionHasErrors('is_active');
+
+    $otherAdmin->update(['is_active' => false]);
+
+    $this->actingAs($admin)->patch(route('admin.users.status.update', $admin), ['is_active' => false])
+        ->assertSessionHasErrors('is_active');
+});
+
+test('inactive users cannot log in', function (): void {
+    $user = User::factory()->create(['is_active' => false]);
+
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
+        ->assertSessionHasErrors('email');
+
+    expect(auth()->check())->toBeFalse();
+});
+
+test('admin user management paginates users', function (): void {
+    $admin = User::factory()->create(['system_role' => SystemRole::Admin]);
+    User::factory()->count(50)->create();
+
+    $this->actingAs($admin)->get(route('admin.management', ['section' => 'users', 'page' => 2]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('usersPagination.current_page', 2)
+            ->where('usersPagination.total', 51)
+            ->has('users', 1));
+});
+
 test('example', function () {
     $response = $this->get('/');
 

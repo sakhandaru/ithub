@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests;
 
-use App\Enums\SystemRole;
 use App\Enums\WorkspaceRole;
 use App\Models\User;
 use App\Models\Workspace;
@@ -32,7 +31,7 @@ class StoreWorkspaceMemberRequest extends FormRequest
     {
         return [
             'email' => ['required', 'string', 'email', Rule::exists('users', 'email')],
-            'role' => ['required', Rule::in([...array_column(SystemRole::cases(), 'value'), ...array_column(WorkspaceRole::cases(), 'value')])],
+            'role' => ['required', Rule::enum(WorkspaceRole::class)],
         ];
     }
 
@@ -47,10 +46,6 @@ class StoreWorkspaceMemberRequest extends FormRequest
             $workspace = $this->route('workspace');
             $member = User::query()->where('email', $this->string('email')->toString())->first();
 
-            if ($this->string('role')->toString() === SystemRole::Admin->value && ! $this->user()?->isAdmin()) {
-                $validator->errors()->add('role', 'Hanya Admin sistem yang dapat memberikan role Admin.');
-            }
-
             if ($workspace instanceof Workspace && $member && $workspace->memberships()->whereBelongsTo($member)->exists()) {
                 $validator->errors()->add('email', 'User tersebut sudah menjadi anggota Workspace.');
             }
@@ -63,8 +58,8 @@ class StoreWorkspaceMemberRequest extends FormRequest
             'email.required' => 'Email anggota wajib diisi.',
             'email.email' => 'Format email tidak valid.',
             'email.exists' => 'User dengan email tersebut belum terdaftar di ithub.',
-            'role.required' => 'Role login wajib dipilih.',
-            'role.enum' => 'Role login tidak valid.',
+            'role.required' => 'Role Unit wajib dipilih.',
+            'role.enum' => 'Role Unit tidak valid.',
         ];
     }
 }

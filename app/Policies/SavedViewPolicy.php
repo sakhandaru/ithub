@@ -29,7 +29,7 @@ class SavedViewPolicy
      */
     public function create(User $user, Project $project): bool
     {
-        return $user->can('view', $project);
+        return $user->canMutate() && $user->can('view', $project);
     }
 
     /**
@@ -37,7 +37,7 @@ class SavedViewPolicy
      */
     public function update(User $user, SavedView $savedView): bool
     {
-        return $this->view($user, $savedView);
+        return $user->canMutate() && $this->view($user, $savedView);
     }
 
     /**
@@ -45,7 +45,7 @@ class SavedViewPolicy
      */
     public function delete(User $user, SavedView $savedView): bool
     {
-        return $this->view($user, $savedView);
+        return $user->canMutate() && $this->view($user, $savedView);
     }
 
     /**

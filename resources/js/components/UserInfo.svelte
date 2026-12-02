@@ -1,10 +1,5 @@
 <script lang="ts">
-    import {
-        Avatar,
-        AvatarFallback,
-        AvatarImage,
-    } from '@/components/ui/avatar';
-    import { getInitials } from '@/lib/initials';
+    import PersonChip from '@/components/PersonChip.svelte';
     import type { User } from '@/types';
 
     let {
@@ -15,20 +10,10 @@
         showEmail?: boolean;
     } = $props();
 
-    const showAvatar = $derived(user.avatar && user.avatar !== '');
 </script>
 
-<Avatar class="h-8 w-8 overflow-hidden rounded-lg">
-    {#if showAvatar}
-        <AvatarImage src={user.avatar!} alt={user.name} />
-    {/if}
-    <AvatarFallback class="rounded-lg text-black dark:text-white">
-        {getInitials(user.name)}
-    </AvatarFallback>
-</Avatar>
-
-<div class="grid flex-1 text-left text-sm leading-tight">
-    <span class="truncate font-medium">{user.name}</span>
+<div class="grid min-w-0 flex-1 text-left text-sm leading-tight">
+    <PersonChip user={user} size="size-6" class="max-w-full" />
     {#if showEmail}
         <span class="truncate text-xs text-muted-foreground">{user.email}</span>
     {/if}

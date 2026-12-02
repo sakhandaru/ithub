@@ -66,6 +66,10 @@ class ProjectMembershipPolicy
 
     private function canManage(User $user, ProjectMembership $membership): bool
     {
+        if (! $user->canMutate()) {
+            return false;
+        }
+
         $project = $membership->project;
 
         return $project->memberships()

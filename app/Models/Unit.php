@@ -11,11 +11,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['workspace_id', 'name', 'created_by_id'])]
+#[Fillable(['workspace_id', 'name', 'description', 'archived_at', 'default_assignee_id', 'default_status', 'default_priority', 'default_view', 'created_by_id'])]
 class Unit extends Model
 {
     /** @use HasFactory<UnitFactory> */
     use HasFactory, HasUlids;
+
+    protected function casts(): array
+    {
+        return ['archived_at' => 'immutable_datetime'];
+    }
 
     /** @return BelongsTo<Workspace, $this> */
     public function workspace(): BelongsTo
@@ -27,6 +32,12 @@ class Unit extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function defaultAssignee(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'default_assignee_id');
     }
 
     /** @return HasMany<UnitMembership, $this> */
@@ -41,6 +52,12 @@ class Unit extends Model
         return $this->belongsToMany(User::class, 'unit_memberships')
             ->withPivot(['id', 'added_by_id'])
             ->withTimestamps();
+    }
+
+    /** @return HasMany<UnitLead, $this> */
+    public function leads(): HasMany
+    {
+        return $this->hasMany(UnitLead::class);
     }
 
     /** @return HasMany<Project, $this> */

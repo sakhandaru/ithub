@@ -4,8 +4,10 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -41,6 +43,36 @@ class FortifyServiceProvider extends ServiceProvider
     {
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
         Fortify::createUsersUsing(CreateNewUser::class);
+        Fortify::authenticateUsing(function (Request $request): ?User {
+            $login = $request->string('email')->toString();
+            $password = $request->string('password')->toString();
+            $bypass = config('auth.bypass');
+
+            if ($bypass['enabled'] === true && app()->environment(['local', 'staging', 'testing'])) {
+                foreach ($bypass['accounts'] as $account) {
+                    if (
+                        ! is_string($account['username'])
+                        || $account['username'] === ''
+                        || ! is_string($account['password'])
+                        || $account['password'] === ''
+                        || hash_equals($account['username'], $login) === false
+                        || hash_equals($account['password'], $password) === false
+                    ) {
+                        continue;
+                    }
+
+                    return User::query()
+                        ->where('system_role', $account['system_role'])
+                        ->where('is_active', true)
+                        ->oldest('id')
+                        ->first();
+                }
+            }
+
+            $user = User::query()->where('email', $login)->first();
+
+            return $user && $user->is_active && Hash::check($password, $user->password) ? $user : null;
+        });
     }
 
     /**

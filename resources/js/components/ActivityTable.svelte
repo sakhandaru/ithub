@@ -39,7 +39,7 @@
     import { Link } from '@inertiajs/svelte';
     import UserRound from 'carbon-icons-svelte/lib/UserAvatarFilled.svelte';
     import DataTable from '@/components/DataTable.svelte';
-    import UserAvatar from '@/components/UserAvatar.svelte';
+    import PersonChip from '@/components/PersonChip.svelte';
     import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
     import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select';
     import { formatDateTime } from '@/lib/format-date';
@@ -72,6 +72,7 @@
         ip_address: ActivityIcon,
     };
     const actorOptions = $derived([...new Set(activities.map((activity) => activity.actor?.name ?? 'Sistem'))].sort());
+    const actorForName = (name: string): ActivityItem['actor'] => activities.find((activity) => (activity.actor?.name ?? 'Sistem') === name)?.actor ?? null;
     const activityOptions = $derived([...new Set(activities.map((activity) => activity.action))].sort());
     const entityOptions = $derived([...new Set(activities.map((activity) => activity.entity.type))].sort());
     const filteredActivities = $derived(activities.filter((activity) =>
@@ -179,7 +180,7 @@
                         <DropdownMenuContent align="start" class="max-h-72 w-56 overflow-y-auto p-1">
                             {#if columnId === 'actor'}
                                 <DropdownMenuItem class={actorFilter === 'all' ? 'bg-muted' : ''} onclick={() => actorFilter = 'all'}>{#if actorFilter === 'all'}<Check class="size-3.5" />{/if}Semua pelaku</DropdownMenuItem>
-                                {#each actorOptions as actor}<DropdownMenuItem class={actorFilter === actor ? 'bg-muted' : ''} onclick={() => actorFilter = actor}>{#if actorFilter === actor}<Check class="size-3.5" />{/if}{actor}</DropdownMenuItem>{/each}
+                                {#each actorOptions as actor}<DropdownMenuItem class={actorFilter === actor ? 'bg-muted' : ''} onclick={() => actorFilter = actor}>{#if actorFilter === actor}<Check class="size-3.5" />{/if} /></DropdownMenuItem>{/each}
                             {:else if columnId === 'activity'}
                                 <DropdownMenuItem class={activityFilter === 'all' ? 'bg-muted' : ''} onclick={() => activityFilter = 'all'}>{#if activityFilter === 'all'}<Check class="size-3.5" />{/if}Semua aktivitas</DropdownMenuItem>
                                 {#each activityOptions as activity}<DropdownMenuItem class={activityFilter === activity ? 'bg-muted' : ''} onclick={() => activityFilter = activity}>{#if activityFilter === activity}<Check class="size-3.5" />{/if}{activityLabel(activity)}</DropdownMenuItem>{/each}
@@ -199,7 +200,7 @@
                 {@const item = row.original}
                 <tr class="border-b border-border/60 transition-colors last:border-b-0 hover:bg-muted/25">
                     <td class="whitespace-nowrap px-3 py-2.5 text-xs text-muted-foreground"><span class="inline-flex items-center gap-1.5"><Calendar class="size-3.5" aria-hidden="true" />{formatDateTime(item.created_at, timeZone)}</span></td>
-                    <td class="border-l border-border/60 px-3 py-2.5"><span class="inline-flex max-w-44 items-center gap-1.5 rounded-full border border-border/70 px-2 py-0.5 text-xs leading-4 text-muted-foreground">{#if item.actor}<UserAvatar user={item.actor} size="size-4" label={false} />{:else}<span class="flex size-4 items-center justify-center rounded-full bg-muted text-[8px]">S</span>{/if}<span class="truncate">{item.actor?.name ?? 'Sistem'}</span></span></td>
+                    <td class="border-l border-border/60 px-3 py-2.5"><PersonChip user={item.actor} size="size-4" emptyLabel="Sistem" class="max-w-44" /></td>
                     <td class="border-l border-border/60 px-3 py-2.5 text-xs"><span class="font-medium">{activityLabel(item.action)}</span></td>
                     <td class="border-l border-border/60 px-3 py-2.5">
                         {#if item.entity.href}

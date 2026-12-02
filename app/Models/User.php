@@ -22,7 +22,9 @@ use Laravel\Fortify\PasskeyAuthenticatable;
  * @property string $name
  * @property string|null $avatar
  * @property string $email
+ * @property string|null $google_id
  * @property SystemRole $system_role
+ * @property bool $is_active
  * @property Carbon|null $email_verified_at
  * @property string $password
  * @property string|null $two_factor_secret
@@ -34,8 +36,8 @@ use Laravel\Fortify\PasskeyAuthenticatable;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'avatar', 'email', 'password', 'system_role'])]
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
+#[Fillable(['name', 'avatar', 'email', 'google_id', 'password', 'system_role', 'is_active'])]
+#[Hidden(['password', 'google_id', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
@@ -119,6 +121,42 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return $this->hasMany(Task::class, 'created_by_id');
     }
 
+    /** @return HasMany<ManagerRelationship, $this> */
+    public function managerRelationships(): HasMany
+    {
+        return $this->hasMany(ManagerRelationship::class);
+    }
+
+    /** @return HasMany<ManagerRelationship, $this> */
+    public function directReports(): HasMany
+    {
+        return $this->hasMany(ManagerRelationship::class, 'manager_id');
+    }
+
+    /** @return HasMany<CapacityProfile, $this> */
+    public function capacityProfiles(): HasMany
+    {
+        return $this->hasMany(CapacityProfile::class);
+    }
+
+    /** @return HasMany<DailyPlan, $this> */
+    public function dailyPlans(): HasMany
+    {
+        return $this->hasMany(DailyPlan::class);
+    }
+
+    /** @return HasMany<TaskBlocker, $this> */
+    public function openedBlockers(): HasMany
+    {
+        return $this->hasMany(TaskBlocker::class, 'opened_by_id');
+    }
+
+    /** @return HasMany<UnitLead, $this> */
+    public function unitLeadAssignments(): HasMany
+    {
+        return $this->hasMany(UnitLead::class);
+    }
+
     public function isAdmin(): bool
     {
         return $this->system_role === SystemRole::Admin;
@@ -127,6 +165,11 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function isAuditor(): bool
     {
         return $this->system_role === SystemRole::Auditor;
+    }
+
+    public function canMutate(): bool
+    {
+        return ! $this->isAuditor();
     }
 
     /** @return HasMany<Comment, $this> */
@@ -152,6 +195,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'system_role' => SystemRole::class,
+            'is_active' => 'boolean',
         ];
     }
 }

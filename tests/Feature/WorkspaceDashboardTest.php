@@ -8,7 +8,7 @@ use App\Models\User;
 test('workspace dashboard shows visible project and task health', function () {
     $owner = User::factory()->create();
     $workspace = app(CreateWorkspace::class)->handle($owner, 'Engineering', 'Asia/Jakarta');
-    $project = app(CreateProject::class)->handle($owner, $workspace, ['name' => 'Portal', 'identifier' => 'PORTAL', 'unit_id' => $workspace->units->first()->id, 'visibility' => 'workspace', 'status' => 'active']);
+    $project = app(CreateProject::class)->handle($owner, $workspace, ['name' => 'Portal', 'identifier' => 'PORTAL', 'unit_id' => $workspace->units->first()->id, 'visibility' => 'workspace']);
     $task = app(CreateTask::class)->handle($owner, $project, ['title' => 'Review deployment', 'assignee_id' => $owner->id]);
     $task->update(['due_date' => now()->subDay()->toDateString()]);
 

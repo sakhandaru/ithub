@@ -35,7 +35,8 @@
     import Gantt from './Gantt.svelte';
     import TaskDetail from './Show.svelte';
     import ProjectContextNav from '@/components/ProjectContextNav.svelte';
-    import UserAvatar from '@/components/UserAvatar.svelte';
+    import PersonChip from '@/components/PersonChip.svelte';
+    import PersonSelect from '@/components/PersonSelect.svelte';
     import PageHeader from '@/components/PageHeader.svelte';
     import { globalHeaderLabels, taskBreadcrumbs } from '@/lib/page-header';
     import InputError from '@/components/InputError.svelte';
@@ -47,8 +48,6 @@
     import { Input } from '@/components/ui/input';
     import { Label } from '@/components/ui/label';
     import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select';
-    import { avatarColor } from '@/lib/avatar-color';
-    import { getInitials } from '@/lib/initials';
     import { toUrl } from '@/lib/utils';
 
     type Workspace = { id: string; name: string };
@@ -63,7 +62,7 @@
     };
 
     type Member = { id: number; name: string; avatar?: string | null }; type Milestone = { id: string; name: string; target_date: string | null }; type Module = { id: string; name: string; description: string | null }; type Release = { id: string; name: string; status: string; target_date: string | null };
-    type TaskGroup = { key: string; label: string; tasks: Task[] };
+    type TaskGroup = { key: string; label: string; person: Person | null; tasks: Task[] };
     const taskFeatures = tableFeatures({});
     const taskColumns: ColumnDef<typeof taskFeatures, Task>[] = [
         { accessorKey: 'identifier', header: 'ID' },
@@ -83,16 +82,19 @@
         assignee: User,
     };
     type SavedView = { id: string; name: string; filters: Record<string, string | number | undefined>; grouping: 'none' | 'status' | 'assignee' | 'milestone'; compact: boolean };
+    type Pagination = { current_page: number; last_page: number; total: number; from: number | null; to: number | null; previous_url: string | null; next_url: string | null };
     type TaskDetailProps = ComponentProps<typeof TaskDetail>;
     type LegacySavedView = { id: string; name: string; query: Record<string, string | number | undefined>; grouping: SavedView['grouping']; compact: boolean };
-    let { workspace, project, tasks, scheduledTasks, selectedTask, taskDetail, editableTaskIds, filters, statuses, priorities, filterMembers, filterMilestones, filterModules, filterReleases, savedViews: initialSavedViews, activeSavedViewId: initialActiveSavedViewId, savedViewWarnings, canCreate, canBulkUpdate, view, milestones, modules, releases, allowedTransitions }: {
+    let { workspace, project, tasks, scheduledTasks = [], selectedTask, taskDetail, pagination, editableTaskIds, filters, statuses, priorities, filterMembers, filterMilestones, filterModules, filterReleases, savedViews: initialSavedViews, activeSavedViewId: initialActiveSavedViewId, savedViewWarnings, canCreate, canBulkUpdate, view, milestones, modules, releases, allowedTransitions }: {
         workspace: Workspace; project: Project; tasks: Task[]; selectedTask: Task | null;
         taskDetail: TaskDetailProps | null;
-        scheduledTasks: Task[];
+        scheduledTasks?: Task[];
+        pagination: Pagination;
         editableTaskIds: string[];
         filters: { status: string; priority: string; assignee: string; requester: string; milestone: string; module: string; release: string; preset: string; no_deadline: boolean; no_evidence: boolean; search: string; sort: string; direction: string };
         statuses: Option[]; priorities: Option[]; filterMembers: Member[]; filterMilestones: Milestone[]; filterModules: Module[]; filterReleases: Release[]; savedViews: SavedView[]; activeSavedViewId: string | null; savedViewWarnings: string[]; canCreate: boolean; canBulkUpdate: boolean; view: 'list' | 'board' | 'calendar' | 'gantt'; milestones: Milestone[]; modules: Module[]; releases: Release[]; allowedTransitions: Record<string, string[]>;
     } = $props();
+    const timelineTasks = $derived(scheduledTasks.length > 0 ? scheduledTasks : tasks.filter((task) => task.due_date !== null));
     let compact = $state(false);
     let createTaskOpen = $state(false);
     let createAssigneeId = $state('none');
@@ -220,7 +222,7 @@
     }
 
     const groupedTasks = $derived.by((): TaskGroup[] => {
-        if (grouping === 'none') return [{ key: 'all', label: 'Semua Task', tasks }];
+        if (grouping === 'none') return [{ key: 'all', label: 'Semua Task', person: null, tasks }];
 
         const groups = new Map<string, TaskGroup>();
         for (const task of tasks) {
@@ -234,7 +236,7 @@
                 : grouping === 'assignee'
                     ? task.assignee?.name ?? 'Belum ada PIC'
                     : task.milestone?.name ?? 'Tanpa milestone';
-            const group = groups.get(key) ?? { key, label, tasks: [] };
+            const group = groups.get(key) ?? { key, label, person: grouping === 'assignee' ? task.assignee : null, tasks: [] };
             group.tasks.push(task);
             groups.set(key, group);
         }
@@ -271,7 +273,6 @@
     function statusTone(status: string): string {
         return {
             backlog: 'bg-slate-100/80 text-slate-700 dark:bg-slate-900/60 dark:text-slate-300',
-            todo: 'bg-indigo-50/80 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300',
             in_progress: 'bg-amber-50/80 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300',
             review: 'bg-violet-50/80 text-violet-800 dark:bg-violet-950/40 dark:text-violet-300',
             done: 'bg-emerald-50/80 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300',
@@ -283,7 +284,6 @@
     function statusDot(status: string): string {
         return {
             backlog: 'bg-slate-500',
-            todo: 'bg-indigo-500',
             in_progress: 'bg-amber-500',
             review: 'bg-violet-500',
             done: 'bg-emerald-500',
@@ -427,7 +427,7 @@
                             <input type="hidden" name="status" value={desktopFilterStatus} /><input type="hidden" name="priority" value={desktopFilterPriority} /><input type="hidden" name="assignee" value={desktopFilterAssignee} />
                             <label class="grid gap-1 text-[11px] font-medium text-muted-foreground">Status<Select value={desktopFilterStatus} onValueChange={(value) => { desktopFilterStatus = value; }}><SelectTrigger class="h-7 w-full rounded-md border border-border/80 bg-background px-2 text-xs text-foreground shadow-none focus:ring-2 focus:ring-ring/20"><span>{statuses.find((status) => status.value === desktopFilterStatus)?.label ?? 'Semua status'}</span></SelectTrigger><SelectContent><SelectItem value="">Semua status</SelectItem>{#each statuses as status (status.value)}<SelectItem value={status.value}>{status.label}</SelectItem>{/each}</SelectContent></Select></label>
                             <label class="grid gap-1 text-[11px] font-medium text-muted-foreground">Priority<Select value={desktopFilterPriority} onValueChange={(value) => { desktopFilterPriority = value; }}><SelectTrigger class="h-7 w-full rounded-md border border-border/80 bg-background px-2 text-xs text-foreground shadow-none focus:ring-2 focus:ring-ring/20"><span>{priorities.find((priority) => priority.value === desktopFilterPriority)?.label ?? 'Semua priority'}</span></SelectTrigger><SelectContent><SelectItem value="">Semua priority</SelectItem>{#each priorities as priority (priority.value)}<SelectItem value={priority.value}>{priority.label}</SelectItem>{/each}</SelectContent></Select></label>
-                            <label class="grid gap-1 text-[11px] font-medium text-muted-foreground">PIC<Select value={desktopFilterAssignee} onValueChange={(value) => { desktopFilterAssignee = value; }}><SelectTrigger class="h-7 w-full rounded-md border border-border/80 bg-background px-2 text-xs text-foreground shadow-none focus:ring-2 focus:ring-ring/20"><span>{desktopFilterAssignee === 'none' ? 'Tanpa PIC' : filterMembers.find((member) => String(member.id) === desktopFilterAssignee)?.name ?? 'Semua PIC'}</span></SelectTrigger><SelectContent><SelectItem value="">Semua PIC</SelectItem><SelectItem value="none">Tanpa PIC</SelectItem>{#each filterMembers as member (member.id)}<SelectItem value={String(member.id)}>{member.name}</SelectItem>{/each}</SelectContent></Select></label>
+                            <label class="grid gap-1 text-[11px] font-medium text-muted-foreground">PIC<PersonSelect bind:value={desktopFilterAssignee} members={filterMembers} leadingOption={{ value: '', label: 'Semua PIC' }} emptyOption={{ value: 'none', label: 'Tanpa PIC' }} size="size-4" class="h-7 px-2 text-xs" /></label>
                             <label class="flex min-h-7 items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" name="no_deadline" value="1" checked={filters.no_deadline} class="size-3.5" />Tanpa deadline</label>
                             <div class="mt-1 flex items-center justify-between gap-2 border-t border-border/70 pt-3"><Link href={taskListUrl({ view })} class="text-xs text-muted-foreground hover:text-foreground" onclick={() => { desktopFilterOpen = false; }}>Reset</Link><Button type="submit" class="h-7 px-2.5 text-xs">Terapkan filter</Button></div>
                         </form>
@@ -512,7 +512,7 @@
                         <div><Label for="mobile-task-search">Cari Task</Label><Input id="mobile-task-search" name="search" value={filters.search} class="mt-2 min-h-11" placeholder="ID atau judul" /></div>
                         <div><Label for="mobile-task-status">Status</Label><select id="mobile-task-status" name="status" value={filters.status} class="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 text-sm"><option value="">Semua status</option>{#each statuses as status (status.value)}<option value={status.value}>{status.label}</option>{/each}</select></div>
                         <div><Label for="mobile-task-priority">Priority</Label><select id="mobile-task-priority" name="priority" value={filters.priority} class="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 text-sm"><option value="">Semua priority</option>{#each priorities as priority (priority.value)}<option value={priority.value}>{priority.label}</option>{/each}</select></div>
-                        <div><Label for="mobile-task-assignee">PIC</Label><select id="mobile-task-assignee" name="assignee" value={filters.assignee} class="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 text-sm"><option value="">Semua PIC</option><option value="none">Tanpa PIC</option>{#each filterMembers as member (member.id)}<option value={member.id}>{member.name}</option>{/each}</select></div>
+                        <div><Label for="mobile-task-assignee">PIC</Label><PersonSelect bind:value={filters.assignee} members={filterMembers} id="mobile-task-assignee" name="assignee" leadingOption={{ value: '', label: 'Semua PIC' }} emptyOption={{ value: 'none', label: 'Tanpa PIC' }} class="mt-2 h-11 text-sm" /></div>
                         <div><Label for="mobile-task-milestone">Milestone</Label><select id="mobile-task-milestone" name="milestone" value={filters.milestone} class="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 text-sm"><option value="">Semua milestone</option><option value="none">Tanpa milestone</option>{#each filterMilestones as milestone (milestone.id)}<option value={milestone.id}>{milestone.name}</option>{/each}</select></div>
                         <div><Label for="mobile-task-release">Rilis</Label><select id="mobile-task-release" name="release" value={filters.release} class="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 text-sm"><option value="">Semua rilis</option><option value="none">Tanpa rilis</option>{#each filterReleases as release (release.id)}<option value={release.id}>{release.name}</option>{/each}</select></div>
                         <label class="flex min-h-11 items-center gap-3 text-sm"><input class="size-4" type="checkbox" name="no_deadline" value="1" checked={filters.no_deadline} />Tanpa deadline</label>
@@ -530,7 +530,7 @@
             </div>
             <div><Label for="task-status">Status</Label><select id="task-status" name="status" value={filters.status} class="mt-2 h-10 w-full rounded-md border border-border/80 bg-background px-3 text-sm"><option value="">Semua status</option>{#each statuses as status (status.value)}<option value={status.value}>{status.label}</option>{/each}</select></div>
             <div><Label for="task-priority">Priority</Label><select id="task-priority" name="priority" value={filters.priority} class="mt-2 h-10 w-full rounded-md border border-border/80 bg-background px-3 text-sm"><option value="">Semua priority</option>{#each priorities as priority (priority.value)}<option value={priority.value}>{priority.label}</option>{/each}</select></div>
-            <div><Label for="task-assignee">PIC</Label><select id="task-assignee" name="assignee" value={filters.assignee} class="mt-2 h-10 w-full rounded-md border border-border/80 bg-background px-3 text-sm"><option value="">Semua PIC</option><option value="none">Tanpa PIC</option>{#each filterMembers as member (member.id)}<option value={member.id}>{member.name}</option>{/each}</select></div>
+            <div><Label for="task-assignee">PIC</Label><PersonSelect bind:value={filters.assignee} members={filterMembers} id="task-assignee" name="assignee" leadingOption={{ value: '', label: 'Semua PIC' }} emptyOption={{ value: 'none', label: 'Tanpa PIC' }} class="mt-2 h-10 text-sm" /></div>
             <div><Label for="task-milestone">Milestone</Label><select id="task-milestone" name="milestone" value={filters.milestone} class="mt-2 h-10 w-full rounded-md border border-border/80 bg-background px-3 text-sm"><option value="">Semua milestone</option><option value="none">Tanpa milestone</option>{#each filterMilestones as milestone (milestone.id)}<option value={milestone.id}>{milestone.name}</option>{/each}</select></div>
             <div><Label for="task-release">Rilis</Label><select id="task-release" name="release" value={filters.release} class="mt-2 h-10 w-full rounded-md border border-border/80 bg-background px-3 text-sm"><option value="">Semua rilis</option><option value="none">Tanpa rilis</option>{#each filterReleases as release (release.id)}<option value={release.id}>{release.name}</option>{/each}</select></div>
             <label class="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" name="no_deadline" value="1" checked={filters.no_deadline} />Tanpa deadline</label>
@@ -566,7 +566,7 @@
                             </Form>
                             <Form {...TaskController.bulkUpdate.form({ workspace: workspace.id, project: project.id })} class="flex items-end gap-2" onSuccess={() => { selectedTaskIds = []; }}>
                                 {#snippet children({ errors, processing })}
-                                    <label class="grid gap-1 text-xs text-muted-foreground"><span>PIC baru</span><select name="assignee_id" class="h-10 rounded-md border border-input bg-background px-2 text-xs" required><option value="">Pilih PIC</option>{#each filterMembers as member (member.id)}<option value={member.id}>{member.name}</option>{/each}</select></label>
+                                    <label class="grid gap-1 text-xs text-muted-foreground"><span>PIC baru</span><PersonSelect members={filterMembers} name="assignee_id" emptyOption={{ value: '', label: 'Pilih PIC' }} placeholder="Pilih PIC" class="h-10 text-xs" /></label>
                                     {#each selectedTaskIds as taskId}<input type="hidden" name="task_ids[]" value={taskId} />{/each}
                                     <Button type="submit" size="sm" disabled={processing}>{processing ? 'Menerapkan...' : 'Terapkan PIC'}</Button>
                                     {#if errors.assignee_id}<p class="text-xs text-destructive" role="alert">{errors.assignee_id}</p>{/if}
@@ -593,7 +593,7 @@
                         <td class="w-44 px-3 py-2.5">{#if task.milestone}<span class="inline-flex min-h-7 max-w-44 items-center rounded-full border border-border/70 px-2.5 py-0.5 text-xs leading-4 text-muted-foreground"><span class="truncate">{task.milestone.name}</span></span>{:else}<span class="text-xs text-muted-foreground">Tanpa milestone</span>{/if}</td>
                         <td class="w-44 px-3 py-2.5">{#if task.module}<span class="inline-flex min-h-7 max-w-44 items-center rounded-full border border-border/70 px-2.5 py-0.5 text-xs leading-4 text-muted-foreground"><span class="truncate">{task.module.name}</span></span>{:else}<span class="text-xs text-muted-foreground">Tanpa modul</span>{/if}</td>
                         <td class="w-40 px-3 py-2.5 {isOverdue(task) ? 'text-destructive' : 'text-muted-foreground'}"><div class="flex items-center gap-1.5 whitespace-nowrap text-xs {isOverdue(task) ? 'font-medium' : ''}"><CalendarDays class="size-3.5" aria-hidden="true" />{formatDueDate(task.due_date)}</div></td>
-                        <td class="w-40 px-3 py-2.5">{#if task.assignee}<UserAvatar user={task.assignee} size="size-4" class="text-xs text-muted-foreground" />{:else}<span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><CircleDashed class="size-4" aria-hidden="true" />Belum ada PIC</span>{/if}</td>
+                        <td class="w-40 px-3 py-2.5"><PersonChip user={task.assignee} emptyLabel="Belum ada PIC" size="size-4" class="max-w-36" /></td>
                     </tr>
                 {/snippet}
                 {#snippet footer()}
@@ -603,13 +603,23 @@
                     </div>
                 {/snippet}
             </DataTable>
+            {#if pagination.last_page > 1}
+                <nav class="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-3 py-3 text-xs text-muted-foreground" aria-label="Pagination Task">
+                    <span>{pagination.from ?? 0}–{pagination.to ?? 0} dari {pagination.total} Task</span>
+                    <div class="flex items-center gap-2">
+                        {#if pagination.previous_url}<Link href={pagination.previous_url} preserveScroll class="rounded-md border border-border px-2.5 py-1.5 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Sebelumnya</Link>{/if}
+                        <span>Halaman {pagination.current_page} dari {pagination.last_page}</span>
+                        {#if pagination.next_url}<Link href={pagination.next_url} preserveScroll class="rounded-md border border-border px-2.5 py-1.5 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Berikutnya</Link>{/if}
+                    </div>
+                </nav>
+            {/if}
             <div class="hidden">
                 {#each groupedTasks as group (group.key)}
                     <section class="overflow-hidden rounded-lg border border-border/80 bg-card">
                         <header class={`flex items-center justify-between gap-3 border-b border-border/70 px-4 py-2.5 ${statusTone(group.key)}`}>
                             <div class="flex min-w-0 items-center gap-2">
                                 <span class={`size-2 rounded-full ${statusDot(group.key)}`} aria-hidden="true"></span>
-                                <h3 class="truncate text-xs font-semibold">{group.label}</h3>
+                                {#if grouping === 'assignee'}<PersonChip user={group.person} size="size-4" />{:else}<h3 class="truncate text-xs font-semibold">{group.label}</h3>{/if}
                                 <span class="text-xs tabular-nums opacity-70">{group.tasks.length}</span>
                             </div>
                             <span class="text-xs tracking-widest opacity-50" aria-hidden="true">···</span>
@@ -633,7 +643,7 @@
                                     <div>{#if task.priority_label}<span class={`inline-flex min-h-6 items-center gap-1 rounded-md border px-2 text-xs font-medium ${priorityTone(task.priority_label)}`}><CircleAlert class="size-3" aria-hidden="true" />{task.priority_label}</span>{:else}<span class="text-xs text-muted-foreground">Belum diatur</span>{/if}</div>
                                     <span class="truncate text-muted-foreground">{task.milestone?.name ?? 'Tanpa milestone'}</span>
                                     <span class="inline-flex items-center gap-1.5 {isOverdue(task) ? 'font-medium text-destructive' : 'text-muted-foreground'}"><CalendarDays class="size-3.5 shrink-0" aria-hidden="true" />{formatDueDate(task.due_date)}</span>
-                                    {#if task.assignee}<UserAvatar user={task.assignee} size="size-6" class="text-muted-foreground" />{:else}<span class="inline-flex items-center gap-1.5 text-muted-foreground"><CircleDashed class="size-3.5" aria-hidden="true" />Belum ada PIC</span>{/if}
+                                    <PersonChip user={task.assignee} emptyLabel="Belum ada PIC" size="size-6" class="max-w-40" />
                                 </div>
                             {/each}
                         </div>
@@ -643,12 +653,12 @@
             <div class="grid gap-2 p-3 lg:hidden">
                 <div class="flex justify-end border-b px-1 pb-2 text-xs text-muted-foreground"><span>{tasks.length} Task</span></div>
                 {#each groupedTasks as group (group.key)}
-                    {#if grouping !== 'none'}<div class="px-1 pt-2 text-xs font-semibold text-muted-foreground">{group.label} <span class="font-normal">· {group.tasks.length}</span></div>{/if}
+                    {#if grouping !== 'none'}<div class="flex items-center gap-1 px-1 pt-2 text-xs font-semibold text-muted-foreground">{#if grouping === 'assignee'}<PersonChip user={group.person} size="size-4" />{:else}{group.label}{/if}<span class="font-normal">· {group.tasks.length}</span></div>{/if}
                     {#each group.tasks as task (task.id)}
                         <article class="rounded-lg border border-border/80 bg-card p-3 transition-colors hover:bg-accent/30">
                             <Link href={taskPeekUrl(task.id)} class="block min-w-0 rounded-sm py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><p class="font-mono text-xs text-muted-foreground">{task.identifier}</p><p class="mt-1 text-[13px] font-medium">{task.title}</p></Link>
                             <div class="mt-3 flex flex-wrap items-center gap-2"><Badge variant={task.status === 'done' ? 'secondary' : 'outline'}>{task.status_label}</Badge>{#if task.priority_label}<Badge variant="outline">{task.priority_label}</Badge>{/if}</div>
-                            <dl class="mt-3 grid grid-cols-2 gap-3 border-t pt-3 text-xs"><div><dt class="text-muted-foreground">PIC</dt><dd class="mt-1 font-medium">{task.assignee?.name ?? 'Belum ada PIC'}</dd></div><div><dt class="text-muted-foreground">Deadline</dt><dd class="mt-1 font-medium">{task.due_date ?? 'Tanpa deadline'}</dd></div></dl>
+                            <dl class="mt-3 grid grid-cols-2 gap-3 border-t pt-3 text-xs"><div><dt class="text-muted-foreground">PIC</dt><dd class="mt-1"><PersonChip user={task.assignee} emptyLabel="Belum ada PIC" size="size-4" class="max-w-36" /></dd></div><div><dt class="text-muted-foreground">Deadline</dt><dd class="mt-1 font-medium">{task.due_date ?? 'Tanpa deadline'}</dd></div></dl>
                         </article>
                     {/each}
                 {/each}
@@ -658,9 +668,9 @@
     {:else if view === 'board'}
         <Board {workspace} {project} {tasks} {statuses} {filters} {allowedTransitions} grouping={grouping === 'status' ? 'none' : grouping} embedded />
     {:else if view === 'calendar'}
-        <Calendar {workspace} {project} {tasks} {milestones} {editableTaskIds} taskQuery={preservedQuery(true)} embedded />
+        <Calendar {workspace} {project} tasks={timelineTasks} {milestones} {editableTaskIds} taskQuery={preservedQuery(true)} embedded />
     {:else}
-        <Gantt {workspace} {project} tasks={scheduledTasks} {milestones} {modules} {editableTaskIds} taskQuery={preservedQuery(true)} embedded />
+        <Gantt {workspace} {project} tasks={timelineTasks} {milestones} {modules} {editableTaskIds} taskQuery={preservedQuery(true)} embedded />
     {/if}
 
         </div>
@@ -681,7 +691,7 @@
         <Form {...TaskController.store.form({ workspace: workspace.id, project: project.id })} class="grid gap-4 px-6 pb-5 sm:px-7" onSuccess={() => { createTaskOpen = false; createAssigneeId = 'none'; createPriority = 'none'; }}>
             {#snippet children({ errors, processing })}
                 <div class="grid gap-2"><Label for="create-task-title" class="sr-only">Judul Task</Label><Input id="create-task-title" name="title" class="h-auto rounded-none border-0 bg-transparent px-0 text-xl font-medium shadow-none focus-visible:ring-0" required maxlength={200} placeholder="Apa yang perlu dikerjakan?" autocomplete="off" /><InputError message={errors.title} /></div>
-                <div class="grid gap-3 border-t border-border/70 pt-4"><div class="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center"><div class="flex items-center gap-2 text-sm text-muted-foreground"><CircleDashed class="size-4" aria-hidden="true" />Status</div><span class="inline-flex w-fit items-center gap-2 text-sm font-semibold text-foreground"><CircleDashed class="size-3.5 text-slate-400" aria-hidden="true" />Backlog</span></div><div class="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center"><div class="flex items-center gap-2 text-sm text-muted-foreground"><CircleAlert class="size-4" aria-hidden="true" />Priority</div><Select value={createPriority} onValueChange={(value) => { createPriority = value; }}><SelectTrigger id="create-task-priority" class="h-9 w-fit min-w-0 max-w-full justify-self-start rounded-md border border-border/70 bg-transparent px-2 text-sm shadow-none focus:ring-0"><span class="inline-flex items-center gap-2 px-1.5 py-1 text-muted-foreground">{#if selectedCreatePriority}<CircleAlert class="size-3.5" aria-hidden="true" />{selectedCreatePriority.label}{:else}Tidak ada priority{/if}</span></SelectTrigger><SelectContent><SelectItem value="none"><span class="inline-flex min-h-6 items-center rounded-md px-2 text-xs text-muted-foreground">Tidak ada priority</span></SelectItem>{#each priorities as priority (priority.value)}<SelectItem value={priority.value}><span class={`inline-flex min-h-6 items-center gap-1 rounded-md px-2 text-xs font-medium ${priorityTone(priority.label)}`}><CircleAlert class={`size-3.5 ${createPriorityTone(priority.value)}`} aria-hidden="true" />{priority.label}</span></SelectItem>{/each}</SelectContent></Select><input type="hidden" name="priority" value={createPriority === 'none' ? '' : createPriority} /></div><div class="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center"><div class="flex items-center gap-2 text-sm text-muted-foreground"><User class="size-4" aria-hidden="true" />PIC</div><Select value={createAssigneeId} onValueChange={(value) => { createAssigneeId = value; }}><SelectTrigger id="create-task-assignee" class="h-9 w-fit min-w-0 max-w-full justify-self-start rounded-md border border-border/70 bg-transparent px-2 text-sm shadow-none focus:ring-0"><span class="inline-flex min-w-0 items-center gap-2 px-1.5 py-1 text-muted-foreground">{#if selectedCreateAssignee}<span class={`flex size-5 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold ${avatarColor(selectedCreateAssignee.name)}`} aria-hidden="true">{getInitials(selectedCreateAssignee.name)}</span><span class="truncate">{selectedCreateAssignee.name}</span>{:else}<span class="text-muted-foreground">Belum ada PIC</span>{/if}</span></SelectTrigger><SelectContent><SelectItem value="none"><span class="inline-flex min-h-6 items-center rounded-md px-2 text-xs text-muted-foreground">Belum ada PIC</span></SelectItem>{#each filterMembers as member (member.id)}<SelectItem value={String(member.id)}><span class="inline-flex min-h-6 items-center gap-1.5 rounded-md px-2 text-xs"><span class={`flex size-5 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold ${avatarColor(member.name)}`} aria-hidden="true">{getInitials(member.name)}</span>{member.name}</span></SelectItem>{/each}</SelectContent></Select><input type="hidden" name="assignee_id" value={createAssigneeId === 'none' ? '' : createAssigneeId} /></div><div class="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center"><div class="flex items-center gap-2 text-sm text-muted-foreground"><CalendarDays class="size-4" aria-hidden="true" />Deadline</div><Input id="create-task-due-date" name="due_date" type="date" class="h-8 w-auto border-0 bg-muted/30 px-2 text-sm shadow-none focus-visible:ring-0" /></div><div class="grid gap-1 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-start"><div></div><div class="grid gap-1 sm:grid-cols-2"><InputError message={errors.priority} /><InputError message={errors.assignee_id} /><InputError message={errors.due_date} /></div></div></div>
+                <div class="grid gap-3 border-t border-border/70 pt-4"><div class="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center"><div class="flex items-center gap-2 text-sm text-muted-foreground"><CircleDashed class="size-4" aria-hidden="true" />Status</div><span class="inline-flex w-fit items-center gap-2 text-sm font-semibold text-foreground"><CircleDashed class="size-3.5 text-slate-400" aria-hidden="true" />Backlog</span></div><div class="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center"><div class="flex items-center gap-2 text-sm text-muted-foreground"><CircleAlert class="size-4" aria-hidden="true" />Priority</div><Select value={createPriority} onValueChange={(value) => { createPriority = value; }}><SelectTrigger id="create-task-priority" class="h-9 w-fit min-w-0 max-w-full justify-self-start rounded-md border border-border/70 bg-transparent px-2 text-sm shadow-none focus:ring-0"><span class="inline-flex items-center gap-2 px-1.5 py-1 text-muted-foreground">{#if selectedCreatePriority}<CircleAlert class="size-3.5" aria-hidden="true" />{selectedCreatePriority.label}{:else}Tidak ada priority{/if}</span></SelectTrigger><SelectContent><SelectItem value="none"><span class="inline-flex min-h-6 items-center rounded-md px-2 text-xs text-muted-foreground">Tidak ada priority</span></SelectItem>{#each priorities as priority (priority.value)}<SelectItem value={priority.value}><span class={`inline-flex min-h-6 items-center gap-1 rounded-md px-2 text-xs font-medium ${priorityTone(priority.label)}`}><CircleAlert class={`size-3.5 ${createPriorityTone(priority.value)}`} aria-hidden="true" />{priority.label}</span></SelectItem>{/each}</SelectContent></Select><input type="hidden" name="priority" value={createPriority === 'none' ? '' : createPriority} /></div><div class="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center"><div class="flex items-center gap-2 text-sm text-muted-foreground"><User class="size-4" aria-hidden="true" />PIC</div><PersonSelect bind:value={createAssigneeId} members={filterMembers} id="create-task-assignee" emptyOption={{ value: 'none', label: 'Belum ada PIC' }} size="size-5" class="h-9 w-fit px-2 text-sm" /><input type="hidden" name="assignee_id" value={createAssigneeId === 'none' ? '' : createAssigneeId} /></div><div class="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center"><div class="flex items-center gap-2 text-sm text-muted-foreground"><CalendarDays class="size-4" aria-hidden="true" />Deadline</div><Input id="create-task-due-date" name="due_date" type="date" class="h-8 w-auto border-0 bg-muted/30 px-2 text-sm shadow-none focus-visible:ring-0" /></div><div class="grid gap-1 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-start"><div></div><div class="grid gap-1 sm:grid-cols-2"><InputError message={errors.priority} /><InputError message={errors.assignee_id} /><InputError message={errors.due_date} /></div></div></div>
                 <div class="grid gap-1.5"><div class="flex items-center gap-2 text-xs text-muted-foreground"><TextAlignLeft class="size-3.5" aria-hidden="true" /><Label for="create-task-description" class="font-normal">Deskripsi <span>(opsional)</span></Label></div><textarea id="create-task-description" name="description" rows={3} maxlength={10000} placeholder="Tambahkan konteks pekerjaan..." class="min-h-20 w-full resize-y border-0 bg-transparent px-0 py-1 text-sm leading-6 outline-none placeholder:text-muted-foreground/60 focus-visible:ring-0"></textarea><InputError message={errors.description} /></div>
                 <div class="grid gap-1.5"><div class="flex items-center gap-2 text-xs text-muted-foreground"><TextAlignLeft class="size-3.5" aria-hidden="true" /><Label for="create-task-outcome" class="font-normal">Hasil yang diharapkan <span>(opsional)</span></Label></div><textarea id="create-task-outcome" name="expected_outcome" rows={2} maxlength={10000} placeholder="Hasil akhir yang ingin dicapai..." class="min-h-14 w-full resize-y border-0 bg-transparent px-0 py-1 text-sm leading-6 outline-none placeholder:text-muted-foreground/60 focus-visible:ring-0"></textarea><InputError message={errors.expected_outcome} /></div>
                 <div class="flex flex-col-reverse gap-2 border-t border-border/70 pt-4 sm:flex-row sm:justify-end"><Button type="button" variant="ghost" onclick={() => { createTaskOpen = false; }}>Batal</Button><Button type="submit" disabled={processing}>{processing ? 'Membuat...' : 'Buat Task'}</Button></div>

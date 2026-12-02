@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Workspaces\UpdateWorkspace;
-use App\Enums\SystemRole;
+use App\Enums\WorkspaceRole;
 use App\Http\Requests\UpdateWorkspaceRequest;
 use App\Models\Unit;
 use App\Models\UnitMembership;
@@ -30,7 +30,7 @@ class WorkspaceSettingsController extends Controller
 
         if (in_array($section, ['members', 'units'], true)) {
             $workspace->load([
-                'memberships' => fn ($query) => $query->with('user:id,name,email,avatar,system_role')->orderBy('joined_at'),
+                'memberships' => fn ($query) => $query->with('user:id,name,email,avatar')->orderBy('joined_at'),
             ]);
             $memberships = $workspace->memberships;
         }
@@ -42,14 +42,17 @@ class WorkspaceSettingsController extends Controller
             $units = $workspace->units;
         }
 
+        $canAssignOwner = $request->user()?->isAdmin() === true
+            || $workspace->memberships()->whereBelongsTo($request->user())->where('role', WorkspaceRole::Owner->value)->exists();
+
         return Inertia::render('workspaces/Settings', [
             'workspace' => $workspace->only(['id', 'name', 'timezone']),
             'section' => $section,
             'memberships' => $memberships->map(fn (WorkspaceMembership $membership): array => [
                 'id' => $membership->id,
                 'user' => $membership->user->only(['id', 'name', 'email', 'avatar']),
-                'role' => ($membership->user->system_role ?? SystemRole::User)->value,
-                'role_label' => ($membership->user->system_role ?? SystemRole::User)->label(),
+                'role' => $membership->role->value,
+                'role_label' => $membership->role->label(),
                 'joined_at' => CarbonImmutable::parse((string) $membership->getRawOriginal('joined_at'))->toIso8601String(),
             ])->values(),
             'units' => $units->map(fn (Unit $unit): array => [
@@ -60,12 +63,14 @@ class WorkspaceSettingsController extends Controller
                     'user' => $membership->user->only(['id', 'name', 'email', 'avatar']),
                 ])->values(),
             ])->values(),
-            'roles' => collect(SystemRole::cases())->map(fn (SystemRole $role) => [
-                'value' => $role->value,
-                'label' => $role->label(),
-            ]),
+            'roles' => collect(WorkspaceRole::cases())
+                ->filter(fn (WorkspaceRole $role): bool => $role !== WorkspaceRole::Owner || $canAssignOwner)
+                ->map(fn (WorkspaceRole $role) => [
+                    'value' => $role->value,
+                    'label' => $role->label(),
+                ])->values(),
             'timezones' => $section === 'general' ? config('sitop.workspace_timezones') : [],
-            'canAssignOwner' => false,
+            'canAssignOwner' => $canAssignOwner,
         ]);
     }
 

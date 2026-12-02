@@ -11,11 +11,12 @@ final class UpdateUnit
 {
     public function __construct(private RecordAuditLog $recordAuditLog) {}
 
-    public function handle(User $actor, Unit $unit, string $name): Unit
+    /** @param array<string, mixed> $attributes */
+    public function handle(User $actor, Unit $unit, array $attributes): Unit
     {
-        return DB::transaction(function () use ($actor, $unit, $name): Unit {
-            $before = ['name' => $unit->name];
-            $unit->update(['name' => $name]);
+        return DB::transaction(function () use ($actor, $unit, $attributes): Unit {
+            $before = $unit->only(['name', 'description', 'default_assignee_id', 'default_status', 'default_priority', 'default_view']);
+            $unit->update($attributes);
 
             $this->recordAuditLog->handle(
                 auditable: $unit,
@@ -23,7 +24,7 @@ final class UpdateUnit
                 actor: $actor,
                 workspace: $unit->workspace,
                 before: $before,
-                after: ['name' => $unit->name],
+                after: $unit->only(['name', 'description', 'default_assignee_id', 'default_status', 'default_priority', 'default_view']),
             );
 
             return $unit;

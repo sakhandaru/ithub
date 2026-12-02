@@ -54,11 +54,7 @@ test('task transitions enforce workflow reasons and completion evidence', functi
     [, $project] = createTaskProject($owner);
     $task = app(CreateTask::class)->handle($owner, $project, ['title' => 'Rilis perubahan']);
 
-    expect(fn () => app(TransitionTask::class)->handle($owner, $task, TaskStatus::InProgress))
-        ->toThrow(ValidationException::class);
-
-    app(TransitionTask::class)->handle($owner, $task, TaskStatus::Todo);
-    app(TransitionTask::class)->handle($owner, $task->fresh(), TaskStatus::InProgress);
+    app(TransitionTask::class)->handle($owner, $task, TaskStatus::InProgress);
     expect(fn () => app(TransitionTask::class)->handle($owner, $task->fresh(), TaskStatus::Blocked))
         ->toThrow(ValidationException::class);
 

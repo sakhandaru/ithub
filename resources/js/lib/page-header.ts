@@ -7,8 +7,8 @@ export type ProjectHeaderPage = 'activity' | 'dashboard' | 'files' | 'milestones
 export const globalHeaderLabels = {
     allUnits: 'Semua Unit',
     analytics: 'Analitik',
-    dashboard: 'Dasbor',
-    home: 'Beranda',
+    dashboard: 'Dashboard Unit',
+    home: 'Dashboard saya',
     myTasks: 'Tugas saya',
     projects: 'Projects',
     archivedProjects: 'Projects arsip',
@@ -20,7 +20,7 @@ export const globalHeaderLabels = {
 
 export const pageHeaderLabels: Record<ProjectHeaderPage, string> = {
     activity: 'Aktivitas',
-    dashboard: 'Dashboard',
+    dashboard: 'Dashboard Project',
     files: 'Berkas',
     milestones: 'Milestone',
     modules: 'Modul',
@@ -59,7 +59,11 @@ export function taskDetailBreadcrumbs(unitName: string, unitId: string | undefin
 }
 
 export function dashboardBreadcrumbs(scopeName: string, isUnitScope: boolean, unitId?: string): BreadcrumbItem[] {
-    return [{ label: scopeName, href: isUnitScope && unitId ? toUrl(unitDashboard(unitId)) : undefined, icon: 'none' }, { label: isUnitScope ? globalHeaderLabels.dashboard : globalHeaderLabels.home, icon: isUnitScope ? 'dashboard' : undefined }];
+    if (!isUnitScope) {
+        return [{ label: globalHeaderLabels.home, icon: 'dashboard' }];
+    }
+
+    return [{ label: scopeName, href: unitId ? toUrl(unitDashboard(unitId)) : undefined, icon: 'none' }, { label: globalHeaderLabels.dashboard, icon: 'dashboard' }];
 }
 
 export function myTasksBreadcrumbs(scopeName: string, count: number, unitId?: string): BreadcrumbItem[] {

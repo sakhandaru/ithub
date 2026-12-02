@@ -48,7 +48,8 @@ class ProjectPolicy
      */
     public function create(User $user, Workspace $workspace): bool
     {
-        return $user->isAdmin() || ($this->workspaceRole($user, $workspace)?->canCreateProjects() ?? false);
+        return $user->canMutate()
+            && ($user->isAdmin() || ($this->workspaceRole($user, $workspace)?->canCreateProjects() ?? false));
     }
 
     /**
@@ -80,7 +81,7 @@ class ProjectPolicy
      */
     public function forceDelete(User $user, Project $project): bool
     {
-        return false;
+        return $project->isArchived() && $this->canManage($user, $project);
     }
 
     public function archive(User $user, Project $project): bool

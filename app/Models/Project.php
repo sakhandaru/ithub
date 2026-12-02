@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Enums\ProjectStatus;
 use App\Enums\ProjectVisibility;
 use Database\Factories\ProjectFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -42,7 +41,6 @@ class Project extends Model
     {
         return [
             'visibility' => ProjectVisibility::class,
-            'status' => ProjectStatus::class,
             'start_date' => 'immutable_date',
             'target_date' => 'immutable_date',
             'archived_at' => 'immutable_datetime',

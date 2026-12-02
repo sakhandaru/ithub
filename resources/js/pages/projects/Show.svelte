@@ -12,6 +12,7 @@
     import TaskController from '@/actions/App/Http/Controllers/TaskController';
     import AppHead from '@/components/AppHead.svelte';
     import PageHeader from '@/components/PageHeader.svelte';
+    import PersonChip from '@/components/PersonChip.svelte';
     import { Badge } from '@/components/ui/badge';
     import { Button } from '@/components/ui/button';
     import { toUrl } from '@/lib/utils';
@@ -82,7 +83,7 @@
     <div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <section class="rounded-lg border border-border/80 bg-card p-4 sm:p-5">
             <div class="flex flex-wrap items-center gap-2">
-                <Badge variant="secondary">{project.status_label}</Badge>
+                {#if project.archived}<Badge variant="secondary">Diarsipkan</Badge>{/if}
                 <Badge variant="outline">{project.visibility_label}</Badge>
             </div>
             <h2 class="mt-6 text-base font-semibold">Tujuan Project</h2>
@@ -114,11 +115,11 @@
             <dl class="mt-4 grid gap-4 text-sm">
                 <div>
                     <dt class="text-xs text-muted-foreground">Project Lead</dt>
-                    <dd class="mt-1 font-medium">{project.project_lead?.name ?? 'Belum ditentukan'}</dd>
+                    <dd class="mt-1"><PersonChip user={project.project_lead} emptyLabel="Belum ditentukan" /></dd>
                 </div>
                 <div>
                     <dt class="text-xs text-muted-foreground">PIC default</dt>
-                    <dd class="mt-1 font-medium">{project.default_assignee?.name ?? 'Tidak ada'}</dd>
+                    <dd class="mt-1"><PersonChip user={project.default_assignee} emptyLabel="Tidak ada PIC" /></dd>
                 </div>
                 <div>
                     <dt class="text-xs text-muted-foreground">Anggota</dt>

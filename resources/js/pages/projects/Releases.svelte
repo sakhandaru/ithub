@@ -36,7 +36,7 @@
 <div class="flex min-w-0 flex-col gap-5 px-4 py-5 sm:px-6 lg:px-8">
     <PageHeader breadcrumbs={projectBreadcrumbs(page.props.unitContext?.active?.name ?? workspace.name, page.props.unitContext?.active?.id, toUrl(ProjectController.index(workspace.id)), project.name, toUrl(ProjectController.show({ workspace: workspace.id, project: project.id })), 'releases', undefined, page.props.projectContext?.active?.icon)}>
         {#snippet actions()}
-            {#if canManage && !project.archived}<Button variant="outline" class="h-7 shrink-0 gap-1.5 border-border/80 bg-background px-2.5 text-xs text-muted-foreground" onclick={() => { selectedStatus = statuses[0]?.value ?? 'planned'; createOpen = true; }}><Add class="size-3.5" aria-hidden="true" />Tambah Rilis</Button>{/if}
+            {#if canManage && !project.archived}<Button variant="outline" class="h-7 shrink-0 gap-1.5 border-border/80 bg-background px-2.5 text-xs text-muted-foreground" onclick={() => { selectedStatus = 'planned'; createOpen = true; }}><Add class="size-3.5" aria-hidden="true" />Tambah Rilis</Button>{/if}
         {/snippet}
     </PageHeader>
     {#if project.archived}<div class="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100" role="status">Project ini diarsipkan. Rilis bersifat read-only.</div>{/if}
@@ -50,7 +50,7 @@
 <Dialog bind:open={createOpen}>
     <DialogContent class="max-h-[92vh] max-w-xl overflow-y-auto border-border bg-background p-0 shadow-lg">
         <div class="px-6 pb-1 pt-5"><DialogTitle class="text-sm font-medium text-muted-foreground">Rilis:</DialogTitle><DialogDescription class="sr-only">Buat paket versi atau periode rilis untuk Project ini.</DialogDescription></div>
-        <Form {...ReleaseController.store.form({ workspace: workspace.id, project: project.id })} class="grid gap-4 px-6 pb-5" resetOnSuccess onSuccess={() => { createOpen = false; selectedStatus = statuses[0]?.value ?? 'planned'; }}>
+        <Form {...ReleaseController.store.form({ workspace: workspace.id, project: project.id })} class="grid gap-4 px-6 pb-5" resetOnSuccess onSuccess={() => { createOpen = false; selectedStatus = 'planned'; }}>
             {#snippet children({ errors, processing })}
                 <div class="grid gap-2"><Label for="release-name" class="sr-only">Nama atau versi Rilis</Label><Input id="release-name" name="name" maxlength={120} required placeholder="Nama atau versi rilis" autofocus class="h-auto rounded-none border-0 bg-transparent px-0 text-xl font-medium shadow-none focus-visible:ring-0" /><InputError message={errors.name} /></div>
                 <div class="grid gap-3 border-t border-border/70 pt-4">
@@ -58,7 +58,7 @@
                     <div class="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center"><div class="flex items-center gap-2 text-sm text-muted-foreground"><PackageOpen class="size-4" aria-hidden="true" />Status</div><Select value={selectedStatus} onValueChange={(value) => { selectedStatus = value; }}><SelectTrigger id="release-status" class="h-8 w-fit min-w-40 max-w-full justify-self-start rounded-md border border-border/70 bg-transparent px-2 text-sm shadow-none focus:ring-0"><span>{statuses.find((status) => status.value === selectedStatus)?.label ?? 'Pilih status'}</span></SelectTrigger><SelectContent>{#each statuses as status (status.value)}<SelectItem value={status.value}>{status.label}</SelectItem>{/each}</SelectContent></Select><input type="hidden" name="status" value={selectedStatus} required /><InputError message={errors.status} /></div>
                 </div>
                 <div class="grid gap-1.5"><div class="flex items-center gap-2 text-xs text-muted-foreground"><TextAlignLeft class="size-3.5" aria-hidden="true" /><Label for="release-description" class="font-normal">Catatan rilis <span>(opsional)</span></Label></div><textarea id="release-description" name="description" rows={3} maxlength={2000} class="min-h-20 w-full resize-y border-0 bg-transparent px-0 py-1 text-sm leading-6 outline-none placeholder:text-muted-foreground/60 focus-visible:ring-0" placeholder="Ringkasan perubahan dalam rilis..."></textarea><InputError message={errors.description} /></div>
-                <div class="flex flex-col-reverse gap-2 border-t border-border/70 pt-4 sm:flex-row sm:justify-end"><Button type="button" variant="ghost" onclick={() => { createOpen = false; selectedStatus = statuses[0]?.value ?? 'planned'; }}>Batal</Button><Button type="submit" disabled={processing}>{processing ? 'Membuat...' : 'Buat Rilis'}</Button></div>
+                <div class="flex flex-col-reverse gap-2 border-t border-border/70 pt-4 sm:flex-row sm:justify-end"><Button type="button" variant="ghost" onclick={() => { createOpen = false; selectedStatus = 'planned'; }}>Batal</Button><Button type="submit" disabled={processing}>{processing ? 'Membuat...' : 'Buat Rilis'}</Button></div>
             {/snippet}
         </Form>
     </DialogContent>

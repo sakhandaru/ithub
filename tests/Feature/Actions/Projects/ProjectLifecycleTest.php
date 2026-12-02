@@ -4,7 +4,6 @@ use App\Actions\Projects\ArchiveProject;
 use App\Actions\Projects\CreateProject;
 use App\Actions\Projects\RestoreProject;
 use App\Actions\Workspaces\CreateWorkspace;
-use App\Enums\ProjectStatus;
 use App\Models\Project;
 use App\Models\User;
 
@@ -19,7 +18,6 @@ test('project creation assigns the creator as project admin and lead', function 
         'identifier' => 'PORTAL',
         'unit_id' => $unit->id,
         'visibility' => 'unit',
-        'status' => 'draft',
     ]);
 
     expect($project->icon)->toBe('🚀')
@@ -40,7 +38,6 @@ test('projects can be archived and restored', function () {
         'workspace_id' => $workspace->id,
         'unit_id' => $workspace->units->first()->id,
         'created_by_id' => $creator->id,
-        'status' => ProjectStatus::Active,
     ]);
 
     $archived = app(ArchiveProject::class)->handle($creator, $project);

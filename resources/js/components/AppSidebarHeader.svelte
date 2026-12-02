@@ -15,6 +15,7 @@
     import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
     import { formatDate } from '@/lib/format-date';
     import AppLogo from '@/components/AppLogo.svelte';
+    import PersonChip from '@/components/PersonChip.svelte';
     import { dashboard, logout } from '@/routes';
     import { edit as editProfile } from '@/routes/profile';
     import { index as notificationsIndex } from '@/routes/notifications';
@@ -29,7 +30,7 @@
         breadcrumbs?: BreadcrumbItem[];
     } = $props();
 
-    const area = $derived(page.url.startsWith('/settings') ? 'Pengaturan' : 'Pekerjaan');
+    const area = $derived(page.url.startsWith('/settings') ? 'Setelan' : 'Pekerjaan');
     const auth = $derived(page.props.auth);
     const activeUnitRole = $derived(page.props.unitContext?.active?.role_label);
     const unreadCount = $derived(page.props.notifications?.unread_count ?? 0);
@@ -172,13 +173,9 @@
             </button>
             {#if profileMenuOpen && auth.user}
                 <div id="profile-menu" role="menu" aria-label="Menu akun" class="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-56 overflow-hidden rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-lg">
-                    <div class="flex items-center gap-2 px-3 py-2.5">
-                        <Avatar class="size-8 overflow-hidden rounded-full">
-                            {#if auth.user.avatar}<AvatarImage src={auth.user.avatar} alt={auth.user.name} />{/if}
-                            <AvatarFallback class="rounded-full bg-neutral-200 text-xs font-semibold text-black dark:bg-neutral-700 dark:text-white">{getInitials(auth.user.name)}</AvatarFallback>
-                        </Avatar>
+                    <div class="flex min-w-0 items-center gap-2 px-3 py-2.5">
+                        <PersonChip user={auth.user} size="size-6" class="min-w-0" />
                         <div class="min-w-0 text-left">
-                            <p class="truncate text-sm font-medium">{auth.user.name}</p>
                             <p class="truncate text-xs text-muted-foreground">{auth.user.email}</p>
                             {#if activeUnitRole}<p class="truncate text-xs text-muted-foreground">{activeUnitRole}</p>{/if}
                         </div>

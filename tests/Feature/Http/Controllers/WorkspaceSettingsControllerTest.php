@@ -47,16 +47,21 @@ test('workspace members cannot view workspace management settings', function () 
     $response->assertForbidden();
 });
 
-test('workspace owners cannot grant the global admin role', function () {
+test('workspace role changes do not change the global login role', function () {
     $owner = User::factory()->create();
     $workspace = app(CreateWorkspace::class)->handle($owner, 'Engineering', 'Asia/Jakarta');
     $member = User::factory()->create();
 
     $response = $this->actingAs($owner)->post(route('workspaces.members.store', $workspace), [
         'email' => $member->email,
-        'role' => 'admin',
+        'role' => WorkspaceRole::WorkspaceAdmin->value,
     ]);
 
-    $response->assertSessionHasErrors('role');
+    $response->assertRedirect();
+    $this->assertDatabaseHas('workspace_memberships', [
+        'workspace_id' => $workspace->id,
+        'user_id' => $member->id,
+        'role' => WorkspaceRole::WorkspaceAdmin->value,
+    ]);
     expect($member->refresh()->system_role->value)->toBe('user');
 });

@@ -4,7 +4,7 @@
 </script>
 
 <script lang="ts">
-    import { Form, page } from '@inertiajs/svelte';
+    import { Form, Link, page } from '@inertiajs/svelte';
     import RefreshCw from 'carbon-icons-svelte/lib/Renew.svelte';
     import Plus from 'carbon-icons-svelte/lib/Add.svelte';
     import ChevronDown from 'carbon-icons-svelte/lib/ChevronDown.svelte';
@@ -21,10 +21,9 @@
     import PageHeader from '@/components/PageHeader.svelte';
     import { Button } from '@/components/ui/button';
     import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-    import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+    import PersonChip from '@/components/PersonChip.svelte';
     import { Input } from '@/components/ui/input';
     import { Label } from '@/components/ui/label';
-    import { getInitials } from '@/lib/initials';
     import { projectBreadcrumbs } from '@/lib/page-header';
     import { toUrl } from '@/lib/utils';
 
@@ -32,19 +31,25 @@
     type Project = { id: string; name: string; identifier: string; archived: boolean };
     type Member = { id: number; name: string; avatar?: string | null };
     type Update = { id: string; title: string | null; health: string; period_start: string | null; period_end: string | null; summary: string; accomplishments: string | null; risks: string | null; decisions_needed: string | null; next_steps: string | null; next_update_at: string | null; created_at: string; author: { id: number; name: string } | null; mentioned_users: Member[] };
-    let { workspace, project, updates: items, members, canCreate }: { workspace: Workspace; project: Project; updates: Update[]; members: Member[]; canCreate: boolean } = $props();
+    type Pagination = { current_page: number; last_page: number; total: number; from: number | null; to: number | null; previous_url: string | null; next_url: string | null };
+    let { workspace, project, updates: items, updatesPagination, members, canCreate }: { workspace: Workspace; project: Project; updates: Update[]; updatesPagination: Pagination; members: Member[]; canCreate: boolean } = $props();
     let createOpen = $state(false);
     let selectedHealth = $state('on_track');
     const toDateInput = (date: Date): string => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
     let periodStart = $state(toDateInput(new Date(Date.now() - 6 * 24 * 60 * 60 * 1000)));
     let periodEnd = $state(toDateInput(new Date()));
     let selectedMentionIds = $state<string[]>([]);
+    let draftSummary = $state('');
+    let draftAccomplishments = $state('');
+    let draftRisks = $state('');
+    let draftNextSteps = $state('');
     const healthLabels: Record<string, string> = { on_track: 'On track', at_risk: 'At risk', off_track: 'Off track' };
     const healthColors: Record<string, string> = { on_track: 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300', at_risk: 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300', off_track: 'border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300' };
     function toggleMention(memberId: number): void {
         const id = String(memberId);
         selectedMentionIds = selectedMentionIds.includes(id) ? selectedMentionIds.filter((selectedId) => selectedId !== id) : [...selectedMentionIds, id];
     }
+
 </script>
 
 <AppHead title={`${project.identifier} · Update`} />
@@ -91,8 +96,8 @@
                                 {/if}
                             </div>
                             <footer class="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/70 px-4 py-3 text-xs text-muted-foreground sm:px-5">
-                                <span>Ditulis oleh {update.author?.name ?? 'User'}</span><span aria-hidden="true">·</span><span class="inline-flex items-center gap-1.5"><CalendarDays class="size-3.5" aria-hidden="true" />Update berikutnya {update.next_update_at ?? 'belum dijadwalkan'}</span>
-                                {#if update.mentioned_users.length > 0}<span aria-hidden="true">·</span><span>Bagikan ke {update.mentioned_users.map((user) => user.name).join(', ')}</span>{/if}
+                                <PersonChip user={update.author} size="size-4" emptyLabel="Sistem" /><span aria-hidden="true">·</span><span class="inline-flex items-center gap-1.5"><CalendarDays class="size-3.5" aria-hidden="true" />Update berikutnya {update.next_update_at ?? 'belum dijadwalkan'}</span>
+                                {#if update.mentioned_users.length > 0}<span aria-hidden="true">·</span><span class="flex flex-wrap items-center gap-1.5">Bagikan ke {#each update.mentioned_users as user (user.id)}<PersonChip user={user} size="size-4" />{/each}</span>{/if}
                             </footer>
                         </div>
                     </article>
@@ -100,6 +105,16 @@
             </div>
         {/if}
     </section>
+    {#if updatesPagination.last_page > 1}
+        <nav class="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 py-3 text-xs text-muted-foreground" aria-label="Pagination Update Project">
+            <span>{updatesPagination.from ?? 0}–{updatesPagination.to ?? 0} dari {updatesPagination.total} Update</span>
+            <div class="flex items-center gap-2">
+                {#if updatesPagination.previous_url}<Link href={updatesPagination.previous_url} preserveScroll class="rounded-md border border-border px-2.5 py-1.5 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Sebelumnya</Link>{/if}
+                <span>Halaman {updatesPagination.current_page} dari {updatesPagination.last_page}</span>
+                {#if updatesPagination.next_url}<Link href={updatesPagination.next_url} preserveScroll class="rounded-md border border-border px-2.5 py-1.5 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Berikutnya</Link>{/if}
+            </div>
+        </nav>
+    {/if}
 </div>
 
 <Dialog bind:open={createOpen}>
@@ -112,7 +127,7 @@
             {#snippet children({ errors, processing })}
                 <div class="grid gap-1.5">
                     <Label for="update-summary" class="sr-only">Apa yang terjadi?</Label>
-                    <textarea id="update-summary" name="summary" rows={4} maxlength={10000} required class="min-h-24 w-full resize-y border-0 bg-transparent px-0 py-1 text-xl font-medium leading-7 outline-none placeholder:text-muted-foreground/60 focus-visible:ring-0" placeholder="Apa yang terjadi sejak update terakhir?"></textarea>
+                    <textarea id="update-summary" name="summary" bind:value={draftSummary} rows={4} maxlength={10000} required class="min-h-24 w-full resize-y border-0 bg-transparent px-0 py-1 text-xl font-medium leading-7 outline-none placeholder:text-muted-foreground/60 focus-visible:ring-0" placeholder="Apa yang terjadi sejak update terakhir?"></textarea>
                     <InputError message={errors.summary} />
                 </div>
                 <div class="grid gap-3 border-t border-border/70 pt-4">
@@ -157,11 +172,7 @@
                             {#each members as member (member.id)}
                                 <label class="flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-sm hover:bg-muted">
                                     <input type="checkbox" checked={selectedMentionIds.includes(String(member.id))} onchange={() => { toggleMention(member.id); }} class="size-4 rounded border-input text-primary focus:ring-ring" />
-                                    <Avatar class="size-8">
-                                        {#if member.avatar}<AvatarImage src={member.avatar} alt={member.name} />{/if}
-                                        <AvatarFallback class="text-xs">{getInitials(member.name)}</AvatarFallback>
-                                    </Avatar>
-                                    <span class="min-w-0 truncate">{member.name}</span>
+                                     />
                                 </label>
                             {/each}
                         </div>
@@ -171,9 +182,9 @@
                 <details class="group border-t border-border/70 pt-4">
                     <summary class="flex cursor-pointer list-none items-center justify-between text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><span class="flex items-center gap-2 text-muted-foreground"><TextAlignLeft class="size-3.5" aria-hidden="true" />Tambahkan detail</span><ChevronDown class="size-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" /></summary>
                     <div class="mt-4 grid gap-4">
-                        <div class="grid gap-2"><Label for="update-accomplishments">Pencapaian</Label><textarea id="update-accomplishments" name="accomplishments" rows={3} maxlength={10000} class="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" placeholder="Apa yang selesai atau tercapai?"></textarea><InputError message={errors.accomplishments} /></div>
-                        <div class="grid gap-4 sm:grid-cols-2"><div class="grid gap-2"><Label for="update-risks">Hambatan atau risiko</Label><textarea id="update-risks" name="risks" rows={3} maxlength={5000} class="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"></textarea><InputError message={errors.risks} /></div><div class="grid gap-2"><Label for="update-decisions">Keputusan yang dibutuhkan</Label><textarea id="update-decisions" name="decisions_needed" rows={3} maxlength={5000} class="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"></textarea><InputError message={errors.decisions_needed} /></div></div>
-                        <div class="grid gap-2"><Label for="update-next-steps">Langkah berikutnya</Label><textarea id="update-next-steps" name="next_steps" rows={3} maxlength={5000} class="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"></textarea><InputError message={errors.next_steps} /></div>
+                        <div class="grid gap-2"><Label for="update-accomplishments">Pencapaian</Label><textarea id="update-accomplishments" name="accomplishments" bind:value={draftAccomplishments} rows={3} maxlength={10000} class="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" placeholder="Apa yang selesai atau tercapai?"></textarea><InputError message={errors.accomplishments} /></div>
+                        <div class="grid gap-4 sm:grid-cols-2"><div class="grid gap-2"><Label for="update-risks">Hambatan atau risiko</Label><textarea id="update-risks" name="risks" bind:value={draftRisks} rows={3} maxlength={5000} class="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"></textarea><InputError message={errors.risks} /></div><div class="grid gap-2"><Label for="update-decisions">Keputusan yang dibutuhkan</Label><textarea id="update-decisions" name="decisions_needed" rows={3} maxlength={5000} class="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"></textarea><InputError message={errors.decisions_needed} /></div></div>
+                        <div class="grid gap-2"><Label for="update-next-steps">Langkah berikutnya</Label><textarea id="update-next-steps" name="next_steps" bind:value={draftNextSteps} rows={3} maxlength={5000} class="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"></textarea><InputError message={errors.next_steps} /></div>
                         <div class="grid gap-2"><Label for="update-next-date">Update berikutnya <span class="font-normal text-muted-foreground">(opsional)</span></Label><Input id="update-next-date" name="next_update_at" type="date" /><InputError message={errors.next_update_at} /></div>
                     </div>
                 </details>

@@ -12,7 +12,7 @@ test('commenter can add a comment but cannot update the task', function () {
     $workspace->memberships()->create(['user_id' => $commenter->id, 'role' => 'member', 'invited_by_id' => $owner->id, 'joined_at' => now()]);
     $project = app(CreateProject::class)->handle($owner, $workspace, [
         'name' => 'Portal Internal', 'identifier' => 'PORTAL', 'unit_id' => $workspace->units->first()->id,
-        'visibility' => 'workspace', 'status' => 'active',
+        'visibility' => 'workspace',
     ]);
     $project->memberships()->create(['user_id' => $commenter->id, 'role' => 'commenter', 'joined_at' => now()]);
     $task = app(CreateTask::class)->handle($owner, $project, ['title' => 'Review perubahan']);
@@ -34,7 +34,7 @@ test('comment owner can delete their own comment', function () {
     $workspace = app(CreateWorkspace::class)->handle($owner, 'Engineering', 'Asia/Jakarta');
     $project = app(CreateProject::class)->handle($owner, $workspace, [
         'name' => 'Portal Internal', 'identifier' => 'PORTAL', 'unit_id' => $workspace->units->first()->id,
-        'visibility' => 'workspace', 'status' => 'active',
+        'visibility' => 'workspace',
     ]);
     $task = app(CreateTask::class)->handle($owner, $project, ['title' => 'Review perubahan']);
     $comment = $task->comments()->create(['user_id' => $owner->id, 'body' => 'Catatan']);

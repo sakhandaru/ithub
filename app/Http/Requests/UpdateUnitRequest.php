@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\TaskPriority;
+use App\Enums\TaskStatus;
 use App\Models\Unit;
 use App\Models\Workspace;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -36,6 +38,15 @@ class UpdateUnitRequest extends FormRequest
                     ->where('workspace_id', $this->route('workspace') instanceof Workspace ? $this->route('workspace')->getKey() : null)
                     ->ignore($this->route('unit')),
             ],
+            'description' => ['nullable', 'string', 'max:500'],
+            'default_assignee_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('unit_memberships', 'user_id')->where('unit_id', $this->route('unit')?->getKey()),
+            ],
+            'default_status' => ['nullable', Rule::in(array_column(TaskStatus::cases(), 'value'))],
+            'default_priority' => ['nullable', Rule::in(array_column(TaskPriority::cases(), 'value'))],
+            'default_view' => ['nullable', Rule::in(['list', 'board', 'calendar', 'gantt'])],
         ];
     }
 
@@ -45,6 +56,7 @@ class UpdateUnitRequest extends FormRequest
             'name.required' => 'Nama Unit wajib diisi.',
             'name.max' => 'Nama Unit maksimal 80 karakter.',
             'name.unique' => 'Nama Unit sudah digunakan di Workspace ini.',
+            'default_assignee_id.exists' => 'PIC default harus menjadi anggota Unit.',
         ];
     }
 }

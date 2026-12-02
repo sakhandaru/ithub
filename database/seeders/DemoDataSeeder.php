@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Enums\ProjectRole;
-use App\Enums\ProjectStatus;
 use App\Enums\ProjectVisibility;
 use App\Enums\TaskPriority;
 use App\Enums\TaskRelationType;
@@ -66,6 +65,8 @@ class DemoDataSeeder extends Seeder
 
             $this->seedWorkspace($workspace, $users, $admin);
         }
+
+        $this->call(PerformanceDemoDataSeeder::class);
     }
 
     /**
@@ -115,18 +116,18 @@ class DemoDataSeeder extends Seeder
 
         $projectDefinitions = $workspace->name === 'Platform Engineering'
             ? [
-                ['name' => 'Portal Redesign', 'identifier' => 'WEB', 'unit' => 'Development', 'status' => ProjectStatus::Active, 'visibility' => ProjectVisibility::Workspace],
-                ['name' => 'Mobile Release 2.4', 'identifier' => 'MOB', 'unit' => 'Development', 'status' => ProjectStatus::Active, 'visibility' => ProjectVisibility::Unit],
-                ['name' => 'Kubernetes Cluster Upgrade', 'identifier' => 'INFRA', 'unit' => 'Infrastructure', 'status' => ProjectStatus::Active, 'visibility' => ProjectVisibility::Unit],
-                ['name' => 'VPN Hardening', 'identifier' => 'SEC', 'unit' => 'Security', 'status' => ProjectStatus::Active, 'visibility' => ProjectVisibility::Private],
-                ['name' => 'Regression Automation', 'identifier' => 'QA', 'unit' => 'Quality Assurance', 'status' => ProjectStatus::Draft, 'visibility' => ProjectVisibility::Unit],
-                ['name' => 'Legacy DNS Migration', 'identifier' => 'DNS', 'unit' => 'Infrastructure', 'status' => ProjectStatus::Active, 'visibility' => ProjectVisibility::Workspace],
-                ['name' => 'Incident Review 2026-10', 'identifier' => 'IR26', 'unit' => 'Security', 'status' => ProjectStatus::Active, 'visibility' => ProjectVisibility::Private],
+                ['name' => 'Portal Redesign', 'identifier' => 'WEB', 'unit' => 'Development', 'visibility' => ProjectVisibility::Workspace],
+                ['name' => 'Mobile Release 2.4', 'identifier' => 'MOB', 'unit' => 'Development', 'visibility' => ProjectVisibility::Unit],
+                ['name' => 'Kubernetes Cluster Upgrade', 'identifier' => 'INFRA', 'unit' => 'Infrastructure', 'visibility' => ProjectVisibility::Unit],
+                ['name' => 'VPN Hardening', 'identifier' => 'SEC', 'unit' => 'Security', 'visibility' => ProjectVisibility::Private],
+                ['name' => 'Regression Automation', 'identifier' => 'QA', 'unit' => 'Quality Assurance', 'visibility' => ProjectVisibility::Unit],
+                ['name' => 'Legacy DNS Migration', 'identifier' => 'DNS', 'unit' => 'Infrastructure', 'visibility' => ProjectVisibility::Workspace],
+                ['name' => 'Incident Review 2026-10', 'identifier' => 'IR26', 'unit' => 'Security', 'visibility' => ProjectVisibility::Private],
             ]
             : [
-                ['name' => 'Customer Onboarding Refresh', 'identifier' => 'ONB', 'unit' => 'Customer Success', 'status' => ProjectStatus::Active, 'visibility' => ProjectVisibility::Workspace],
-                ['name' => 'Quarterly Operations Review', 'identifier' => 'OPS', 'unit' => 'Operations', 'status' => ProjectStatus::Active, 'visibility' => ProjectVisibility::Unit],
-                ['name' => 'Budget Planning 2027', 'identifier' => 'FIN', 'unit' => 'Finance', 'status' => ProjectStatus::Draft, 'visibility' => ProjectVisibility::Private],
+                ['name' => 'Customer Onboarding Refresh', 'identifier' => 'ONB', 'unit' => 'Customer Success', 'visibility' => ProjectVisibility::Workspace],
+                ['name' => 'Quarterly Operations Review', 'identifier' => 'OPS', 'unit' => 'Operations', 'visibility' => ProjectVisibility::Unit],
+                ['name' => 'Budget Planning 2027', 'identifier' => 'FIN', 'unit' => 'Finance', 'visibility' => ProjectVisibility::Private],
             ];
 
         foreach ($projectDefinitions as $definition) {
@@ -138,7 +139,6 @@ class DemoDataSeeder extends Seeder
                     'name' => $definition['name'],
                     'description' => 'Data demo untuk menguji alur '.strtolower($definition['name']).'.',
                     'visibility' => $definition['visibility'],
-                    'status' => $definition['status'],
                     'project_lead_id' => $users->values()->random()->id,
                     'default_assignee_id' => $users->values()->random()->id,
                     'created_by_id' => $admin->id,
@@ -201,14 +201,14 @@ class DemoDataSeeder extends Seeder
 
         $releases = collect([
             ['name' => 'Release 2.4', 'description' => 'Perubahan dan perbaikan bulanan untuk Project ini.', 'target_date' => now()->addDays(14)->toDateString(), 'status' => 'planned'],
-            ['name' => 'Release 2.5', 'description' => 'Paket pekerjaan berikutnya yang sedang disiapkan.', 'target_date' => now()->addDays(44)->toDateString(), 'status' => 'draft'],
+            ['name' => 'Release 2.5', 'description' => 'Paket pekerjaan berikutnya yang sedang disiapkan.', 'target_date' => now()->addDays(44)->toDateString(), 'status' => 'planned'],
         ])->mapWithKeys(fn (array $attributes): array => [$attributes['name'] => Release::query()->firstOrCreate(
             ['project_id' => $project->id, 'name' => $attributes['name']],
             $attributes,
         )]);
 
         $statuses = [
-            TaskStatus::Backlog, TaskStatus::Todo, TaskStatus::InProgress, TaskStatus::Review,
+            TaskStatus::Backlog, TaskStatus::InProgress, TaskStatus::Review,
             TaskStatus::Done, TaskStatus::Blocked, TaskStatus::Canceled,
         ];
         $priorities = [TaskPriority::Urgent, TaskPriority::High, TaskPriority::Medium, TaskPriority::Low, null];
@@ -309,7 +309,7 @@ class DemoDataSeeder extends Seeder
                 'actor_id' => $admin->id,
                 'request_id' => (string) Str::ulid(),
                 'before' => null,
-                'after' => ['name' => $project->name, 'status' => $project->status->value],
+                'after' => ['name' => $project->name],
                 'created_at' => $project->created_at ?? now(),
             ],
         );
@@ -318,7 +318,7 @@ class DemoDataSeeder extends Seeder
             ['project_id' => $project->id, 'user_id' => $admin->id, 'name' => 'Task terlambat'],
             [
                 'workspace_id' => $project->workspace_id,
-                'filters' => ['due' => 'overdue', 'status' => ['todo', 'in_progress', 'blocked']],
+                'filters' => ['due' => 'overdue', 'status' => ['in_progress', 'blocked']],
                 'grouping' => 'status',
                 'compact' => false,
             ],

@@ -16,7 +16,7 @@ final class UpdateProject
     public function handle(User $actor, Project $project, array $attributes): Project
     {
         return DB::transaction(function () use ($actor, $project, $attributes): Project {
-            $before = $project->only(['name', 'description', 'visibility', 'status', 'unit_id', 'project_lead_id', 'default_assignee_id', 'start_date', 'target_date']);
+            $before = $project->only(['name', 'description', 'visibility', 'unit_id', 'project_lead_id', 'default_assignee_id', 'start_date', 'target_date']);
             $project->update($attributes);
 
             $this->recordAuditLog->handle(

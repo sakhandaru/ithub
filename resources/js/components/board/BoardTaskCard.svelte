@@ -7,7 +7,7 @@
     import CircleDashed from 'carbon-icons-svelte/lib/CircleDash.svelte';
     import Flag from 'carbon-icons-svelte/lib/Flag.svelte';
     import Grid from 'carbon-icons-svelte/lib/Grid.svelte';
-    import UserAvatar from '@/components/UserAvatar.svelte';
+    import PersonChip from '@/components/PersonChip.svelte';
 
     type Workspace = { id: string; name: string };
     type Project = { id: string; name: string; identifier: string; archived_at: string | null };
@@ -41,7 +41,6 @@
     function statusColor(statusValue: string): string {
         return {
             backlog: 'text-slate-500 dark:text-slate-400',
-            todo: 'text-indigo-600 dark:text-indigo-400',
             in_progress: 'text-amber-600 dark:text-amber-400',
             review: 'text-violet-600 dark:text-violet-400',
             done: 'text-emerald-600 dark:text-emerald-400',
@@ -87,7 +86,7 @@
         {#if task.milestone}<span class="inline-flex min-h-6 max-w-40 items-center gap-1 whitespace-nowrap rounded-md border border-border/70 bg-background px-1.5 leading-none text-muted-foreground"><Flag class="size-3 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden="true" /><span class="truncate">{task.milestone.name}</span></span>{/if}
         {#if task.module}<span class="inline-flex min-h-6 max-w-40 items-center gap-1 whitespace-nowrap rounded-md border border-border/70 bg-background px-1.5 leading-none text-muted-foreground"><Grid class="size-3 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden="true" /><span class="truncate">{task.module.name}</span></span>{/if}
         {#if task.due_date}<span class="inline-flex min-h-6 items-center gap-1 whitespace-nowrap rounded-md border border-border/70 bg-background px-1.5 leading-none {isOverdue(task) ? 'text-destructive' : 'text-muted-foreground'}"><CalendarDays class="size-3 shrink-0 {isOverdue(task) ? 'text-destructive' : 'text-slate-500 dark:text-slate-400'}" aria-hidden="true" />{task.due_date}</span>{/if}
-        {#if task.assignee}<span class="inline-flex min-h-6 items-center gap-1 whitespace-nowrap rounded-md border border-border/70 bg-background px-1.5 leading-none text-muted-foreground"><UserAvatar user={task.assignee} size="size-4" label={false} />{task.assignee.name}</span>{:else}<span class="inline-flex min-h-6 items-center gap-1 whitespace-nowrap rounded-md border border-dashed border-border/70 px-1.5 leading-none text-muted-foreground"><CircleDashed class="size-3.5 shrink-0" aria-hidden="true" />Belum ada PIC</span>{/if}
+        <PersonChip user={task.assignee} size="size-4" class="max-w-full" />
     </div>
     {#if isOverdue(task)}<p class="mt-2 text-[11px] font-medium text-destructive">Deadline terlewat</p>{/if}
 </article>

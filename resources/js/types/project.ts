@@ -14,8 +14,6 @@ export type ProjectSummary = {
     project_lead: ProjectPerson | null;
     visibility: string;
     visibility_label: string;
-    status: string;
-    status_label: string;
     start_date: string | null;
     target_date: string | null;
     archived: boolean;

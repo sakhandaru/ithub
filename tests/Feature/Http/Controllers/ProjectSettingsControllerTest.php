@@ -2,7 +2,6 @@
 
 use App\Actions\Workspaces\CreateWorkspace;
 use App\Enums\ProjectRole;
-use App\Enums\ProjectStatus;
 use App\Enums\ProjectVisibility;
 use App\Models\Project;
 use App\Models\User;
@@ -22,12 +21,11 @@ test('project admins can update project settings', function () {
             'name' => 'Updated Portal',
             'unit_id' => $workspace->units->first()->id,
             'visibility' => 'workspace',
-            'status' => ProjectStatus::Active->value,
             'project_lead_id' => $owner->id,
         ])
         ->assertRedirect();
 
-    $this->assertDatabaseHas('projects', ['id' => $project->id, 'name' => 'Updated Portal', 'status' => 'active']);
+    $this->assertDatabaseHas('projects', ['id' => $project->id, 'name' => 'Updated Portal']);
 });
 
 test('contributors cannot update project settings or manage members', function () {

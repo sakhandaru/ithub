@@ -7,7 +7,7 @@
 </script>
 
 <script lang="ts">
-    import { page } from '@inertiajs/svelte';
+    import { Link, page } from '@inertiajs/svelte';
     import ActivityIcon from 'carbon-icons-svelte/lib/Activity.svelte';
     import Search from 'carbon-icons-svelte/lib/Search.svelte';
     import ActivityTable, { matchesActivity } from '@/components/ActivityTable.svelte';
@@ -17,8 +17,9 @@
 
     type Workspace = { id: string; name: string; timezone: string };
     import type { ActivityItem } from '@/components/ActivityTable.svelte';
+    type Pagination = { current_page: number; last_page: number; total: number; from: number | null; to: number | null; previous_url: string | null; next_url: string | null };
 
-    let { workspace, activities }: { workspace: Workspace; activities: ActivityItem[] } = $props();
+    let { workspace, activities, activityPagination }: { workspace: Workspace; activities: ActivityItem[]; activityPagination: Pagination } = $props();
     let search = $state('');
     const workspaceTimezone = $derived(page.props.workspaceContext?.active?.timezone ?? workspace.timezone);
     const activeUnitName = $derived(page.props.unitContext?.active?.name ?? workspace.name);
@@ -49,5 +50,15 @@
         </section>
     {:else}
         <ActivityTable activities={filteredActivities} timeZone={workspaceTimezone} includeIp />
+    {/if}
+    {#if activityPagination.last_page > 1}
+        <nav class="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 py-3 text-xs text-muted-foreground" aria-label="Pagination Activity Workspace">
+            <span>{activityPagination.from ?? 0}–{activityPagination.to ?? 0} dari {activityPagination.total} Aktivitas</span>
+            <div class="flex items-center gap-2">
+                {#if activityPagination.previous_url}<Link href={activityPagination.previous_url} preserveScroll class="rounded-md border border-border px-2.5 py-1.5 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Sebelumnya</Link>{/if}
+                <span>Halaman {activityPagination.current_page} dari {activityPagination.last_page}</span>
+                {#if activityPagination.next_url}<Link href={activityPagination.next_url} preserveScroll class="rounded-md border border-border px-2.5 py-1.5 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Berikutnya</Link>{/if}
+            </div>
+        </nav>
     {/if}
 </div>

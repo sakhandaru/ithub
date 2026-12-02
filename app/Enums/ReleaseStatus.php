@@ -4,8 +4,18 @@ namespace App\Enums;
 
 enum ReleaseStatus: string
 {
-    case Draft = 'draft';
     case Planned = 'planned';
-    case Released = 'released';
+    case Active = 'active';
+    case Deploy = 'deploy';
     case Canceled = 'canceled';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Planned => 'Direncanakan',
+            self::Active => 'Aktif',
+            self::Deploy => 'Deploy',
+            self::Canceled => 'Dibatalkan',
+        };
+    }
 }

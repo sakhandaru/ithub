@@ -31,7 +31,7 @@
     import UserRound from 'carbon-icons-svelte/lib/UserAvatarFilled.svelte';
     import ArrowUpDown from 'carbon-icons-svelte/lib/ArrowsVertical.svelte';
     import ProjectController from '@/actions/App/Http/Controllers/ProjectController';
-    import UserAvatar from '@/components/UserAvatar.svelte';
+    import PersonChip from '@/components/PersonChip.svelte';
     import ProjectProgressSegments from '@/components/ProjectProgressSegments.svelte';
     import ProjectArchiveController from '@/actions/App/Http/Controllers/ProjectArchiveController';
     import AppHead from '@/components/AppHead.svelte';
@@ -40,7 +40,6 @@
     import PageBreadcrumb from '@/components/PageBreadcrumb.svelte';
     import DataTable from '@/components/DataTable.svelte';
     import { Button } from '@/components/ui/button';
-    import { Badge } from '@/components/ui/badge';
     import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
     import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select';
     import { toUrl } from '@/lib/utils';
@@ -49,7 +48,7 @@
 
     type Workspace = { id: string; name: string };
     type Unit = { id: string; name: string } | null;
-    type SortKey = 'name' | 'status' | 'tasks' | 'lead' | 'unit' | 'visibility' | 'target_date';
+    type SortKey = 'name' | 'tasks' | 'lead' | 'unit' | 'visibility' | 'target_date';
     type SortDirection = 'asc' | 'desc';
 
     let {
@@ -60,7 +59,6 @@
         createProjectOpen: initialCreateProjectOpen,
         units: formUnits,
         members: formMembers,
-        statuses: formStatuses,
         visibilities: formVisibilities,
     }: {
         workspace: Workspace;
@@ -70,7 +68,6 @@
         createProjectOpen: boolean;
         units: { id: string; name: string }[];
         members: { id: number; name: string; email: string }[];
-        statuses: { value: string; label: string }[];
         visibilities: { value: string; label: string }[];
     } = $props();
     let createProjectOpen = $state(false);
@@ -80,7 +77,6 @@
     });
     let search = $state('');
     let projectFilter = $state('');
-    let statusFilter = $state('all');
     let progressFilter = $state('all');
     let leadFilter = $state('all');
     let leadFilterSearch = $state('');
@@ -98,7 +94,6 @@
     });
     const projectColumns: ColumnDef<typeof projectFeatures, ProjectSummary>[] = [
         { accessorKey: 'name', header: 'Project' },
-        { accessorKey: 'status_label', header: 'Status' },
         { accessorKey: 'tasks_count', header: 'Progress Task' },
         { accessorFn: (project) => project.project_lead?.name ?? 'Belum ditentukan', id: 'lead', header: 'Lead' },
         { accessorFn: (project) => project.unit?.name ?? 'Belum ditentukan', id: 'unit', header: 'Unit' },
@@ -108,7 +103,6 @@
     ];
     const projectHeaderIcons = {
         name: FolderKanban,
-        status_label: CircleAlert,
         tasks_count: CheckCircle2,
         lead: UserRound,
         unit: Building2,
@@ -118,7 +112,6 @@
     };
     const sortKeyByColumn: Record<string, SortKey> = {
         name: 'name',
-        status_label: 'status',
         tasks_count: 'tasks',
         lead: 'lead',
         unit: 'unit',
@@ -127,7 +120,6 @@
     };
     const [projectPagination, setProjectPagination] = createTableState({ pageIndex: 0, pageSize: 10 });
 
-    const statuses = $derived(Array.from(new Set(projects.map((project) => project.status))));
     const visibilities = $derived(Array.from(new Set(projects.map((project) => project.visibility))));
     const leads = $derived(Array.from(new Set(projects.map((project) => project.project_lead?.name).filter((name): name is string => Boolean(name)))));
     const units = $derived(Array.from(new Set(projects.map((project) => project.unit?.name).filter((name): name is string => Boolean(name)))));
@@ -141,7 +133,6 @@
                 .filter(Boolean)
                 .some((value) => value!.toLowerCase().includes(term));
             const matchesProject = !projectTerm || [project.name, project.identifier].some((value) => value.toLowerCase().includes(projectTerm));
-            const matchesStatus = statusFilter === 'all' || project.status === statusFilter;
             const matchesProgress = progressFilter === 'all'
                 || (progressFilter === 'complete' && progress(project) === 100)
                 || (progressFilter === 'incomplete' && progress(project) < 100)
@@ -153,20 +144,18 @@
                 || (targetFilter === 'set' && project.target_date !== null)
                 || (targetFilter === 'none' && project.target_date === null);
 
-            return matchesSearch && matchesProject && matchesStatus && matchesProgress && matchesLead && matchesUnit && matchesVisibility && matchesTarget;
+            return matchesSearch && matchesProject && matchesProgress && matchesLead && matchesUnit && matchesVisibility && matchesTarget;
         });
 
         return result.sort((left, right) => {
             const leftValue = sortKey === 'name' ? left.name
-                : sortKey === 'status' ? left.status_label
-                    : sortKey === 'tasks' ? left.tasks_count
+                : sortKey === 'tasks' ? left.tasks_count
                         : sortKey === 'lead' ? left.project_lead?.name ?? ''
                             : sortKey === 'unit' ? left.unit?.name ?? ''
                                 : sortKey === 'visibility' ? left.visibility_label
                                     : left.target_date ?? '';
             const rightValue = sortKey === 'name' ? right.name
-                : sortKey === 'status' ? right.status_label
-                    : sortKey === 'tasks' ? right.tasks_count
+                : sortKey === 'tasks' ? right.tasks_count
                         : sortKey === 'lead' ? right.project_lead?.name ?? ''
                             : sortKey === 'unit' ? right.unit?.name ?? ''
                                 : sortKey === 'visibility' ? right.visibility_label
@@ -195,11 +184,6 @@
     const progress = (project: ProjectSummary): number => project.tasks_count > 0
         ? Math.round((project.completed_tasks_count / project.tasks_count) * 100)
         : 0;
-    const statusClass = (status: string): string => ({
-        active: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300',
-        draft: 'border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-900 dark:bg-violet-950/40 dark:text-violet-300',
-        archived: 'border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300',
-    }[status] ?? 'border-border bg-muted text-muted-foreground');
     const visibilityClass = (visibility: string): string => ({
         unit: 'text-blue-700 dark:text-blue-300',
         workspace: 'text-emerald-700 dark:text-emerald-300',
@@ -209,7 +193,6 @@
     function resetFilters(): void {
         search = '';
         projectFilter = '';
-        statusFilter = 'all';
         progressFilter = 'all';
         leadFilter = 'all';
         leadFilterSearch = '';
@@ -233,8 +216,7 @@
 
     function filterActive(columnId: string): boolean {
         return columnId === 'name' ? projectFilter !== ''
-            : columnId === 'status_label' ? statusFilter !== 'all'
-                : columnId === 'tasks_count' ? progressFilter !== 'all'
+            : columnId === 'tasks_count' ? progressFilter !== 'all'
                     : columnId === 'lead' ? leadFilter !== 'all'
                         : columnId === 'unit' ? unitFilter !== 'all'
                             : columnId === 'visibility_label' ? visibilityFilter !== 'all'
@@ -319,9 +301,6 @@
                                 <DropdownMenuContent align="start" class="w-52 p-1">
                                     {#if columnId === 'name'}
                                         <label class="grid gap-1 text-xs font-medium">Cari Project<input bind:value={projectFilter} class="h-8 rounded-md border border-input bg-background px-2 text-xs font-normal outline-none focus:border-primary focus:ring-2 focus:ring-ring/20" placeholder="Nama atau identifier" /></label>
-                                    {:else if columnId === 'status_label'}
-                                        <DropdownMenuItem class={statusFilter === 'all' ? 'bg-muted' : ''} onclick={() => statusFilter = 'all'}>{#if statusFilter === 'all'}<Check class="size-3.5" />{/if}Semua status</DropdownMenuItem>
-                                        {#each statuses as status}<DropdownMenuItem class={statusFilter === status ? 'bg-muted' : ''} onclick={() => statusFilter = status}>{#if statusFilter === status}<Check class="size-3.5" />{/if}{projects.find((project) => project.status === status)?.status_label ?? status}</DropdownMenuItem>{/each}
                                     {:else if columnId === 'tasks_count'}
                                         <DropdownMenuItem class={progressFilter === 'all' ? 'bg-muted' : ''} onclick={() => progressFilter = 'all'}>{#if progressFilter === 'all'}<Check class="size-3.5" />{/if}Semua progress</DropdownMenuItem>
                                         <DropdownMenuItem class={progressFilter === 'complete' ? 'bg-muted' : ''} onclick={() => progressFilter = 'complete'}>{#if progressFilter === 'complete'}<Check class="size-3.5" />{/if}Selesai 100%</DropdownMenuItem>
@@ -352,7 +331,6 @@
                         {@const completion = progress(project)}
                         <tr class="group border-b border-border/60 transition-colors last:border-b-0 hover:bg-muted/25">
                             <td class="px-3 py-2.5"><Link href={toUrl(ProjectController.show({ workspace: workspace.id, project: project.id }))} class="group/link flex min-h-8 min-w-56 items-center gap-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><FolderKanban class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span class="min-w-0"><span class="block truncate text-sm font-medium group-hover/link:text-primary group-hover/link:underline">{project.name}</span><span class="block font-mono text-xs text-muted-foreground">{project.identifier}</span></span></Link></td>
-                            <td class="border-l border-border/60 px-3 py-2.5"><Badge variant="outline" class={`min-h-7 rounded-full px-2.5 py-0.5 text-xs leading-4 ${statusClass(project.status)}`}><span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>{project.status_label}</Badge></td>
                             <td class="min-w-60 border-l border-border/60 px-3 py-2.5">
                                 {#if expandedProgressProjectId === project.id}
                                     <button type="button" class="inline-flex items-center gap-3 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-expanded="true" aria-label={`Tutup detail progress ${project.name}`} onclick={() => toggleProgress(project.id)}>
@@ -368,14 +346,7 @@
                                 {/if}
                             </td>
                             <td class="border-l border-border/60 px-3 py-2.5">
-                                {#if project.project_lead}
-                                    <span class="inline-flex min-h-7 max-w-44 items-center gap-1.5 rounded-full border border-border/70 px-2 py-0.5 text-xs leading-4 text-muted-foreground">
-                                        <UserAvatar user={project.project_lead} size="size-4" label={false} />
-                                        <span class="truncate">{project.project_lead.name}</span>
-                                    </span>
-                                {:else}
-                                    <span class="text-[11px] text-muted-foreground">Belum ditentukan</span>
-                                {/if}
+                                <PersonChip user={project.project_lead} size="size-4" emptyLabel="Belum ditentukan" class="max-w-44" />
                             </td>
                             <td class="border-l border-border/60 px-3 py-2.5"><span class="inline-flex min-h-7 max-w-44 items-center rounded-full border border-border/70 px-2.5 py-0.5 text-xs leading-4 text-muted-foreground"><span class="truncate">{project.unit?.name ?? '—'}</span></span></td>
                             <td class="border-l border-border/60 px-3 py-2.5"><span class="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-border/70 px-2.5 py-0.5 text-xs font-medium leading-4 {visibilityClass(project.visibility)}"><span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>{project.visibility_label}</span></td>
@@ -433,6 +404,5 @@
     {workspace}
     units={formUnits}
     members={formMembers}
-    statuses={formStatuses}
     visibilities={formVisibilities}
 />

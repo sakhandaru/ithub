@@ -37,11 +37,11 @@ test('a contributor can create and transition a task through project routes', fu
 
     $this->actingAs($contributor)
         ->post(route('workspaces.projects.tasks.transition', [$workspace, $project, $task]), [
-            'status' => 'todo',
+            'status' => 'in_progress',
         ])
         ->assertRedirect();
 
-    expect($task->fresh()->status->value)->toBe('todo');
+    expect($task->fresh()->status->value)->toBe('in_progress');
 });
 
 test('tasks can be assigned to and filtered by a project release', function () {
@@ -52,7 +52,7 @@ test('tasks can be assigned to and filtered by a project release', function () {
         'visibility' => 'workspace', 'status' => 'active',
     ]);
     $release = $project->releases()->create(['name' => 'Rilis 1.0', 'status' => 'planned']);
-    $otherRelease = $project->releases()->create(['name' => 'Rilis 2.0', 'status' => 'draft']);
+    $otherRelease = $project->releases()->create(['name' => 'Rilis 2.0', 'status' => 'planned']);
     $task = app(CreateTask::class)->handle($owner, $project, ['title' => 'Task rilis', 'release_id' => $release->id]);
     app(CreateTask::class)->handle($owner, $project, ['title' => 'Task lain', 'release_id' => $otherRelease->id]);
 
@@ -77,7 +77,7 @@ test('a task cannot be assigned to a release from another project', function () 
         'name' => 'Infra Internal', 'identifier' => 'INFRA', 'unit_id' => $workspace->units->first()->id,
         'visibility' => 'workspace', 'status' => 'active',
     ]);
-    $release = $otherProject->releases()->create(['name' => 'Rilis lain', 'status' => 'draft']);
+    $release = $otherProject->releases()->create(['name' => 'Rilis lain', 'status' => 'planned']);
 
     $this->actingAs($owner)
         ->post(route('workspaces.projects.tasks.store', [$workspace, $project]), ['title' => 'Task invalid', 'release_id' => $release->id])
@@ -443,4 +443,29 @@ test('gantt exposes scheduled tasks and project milestones', function () {
             ->where('scheduledTasks.0.id', $task->id)
             ->has('milestones', 1)
             ->where('milestones.0.id', $milestone->id));
+});
+
+test('task index paginates project tasks', function (): void {
+    $owner = User::factory()->create();
+    $workspace = app(CreateWorkspace::class)->handle($owner, 'Engineering', 'Asia/Jakarta');
+    $project = app(CreateProject::class)->handle($owner, $workspace, [
+        'name' => 'Portal Internal', 'identifier' => 'PORTAL', 'unit_id' => $workspace->units->first()->id,
+        'visibility' => 'workspace', 'status' => 'active',
+    ]);
+    Task::factory()
+        ->count(51)
+        ->for($project)
+        ->for($owner, 'requester')
+        ->for($owner, 'creator')
+        ->create();
+
+    $this->actingAs($owner)
+        ->get(route('workspaces.projects.tasks.index', [$workspace, $project]).'?view=list&page=2')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('tasks/Index')
+            ->has('tasks', 1)
+            ->where('pagination.total', 51)
+            ->where('pagination.current_page', 2)
+            ->where('pagination.last_page', 2));
 });

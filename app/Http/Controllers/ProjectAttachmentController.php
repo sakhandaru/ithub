@@ -21,6 +21,15 @@ class ProjectAttachmentController extends Controller
     {
         Gate::authorize('view', $project);
         $project->load('unit');
+        $filesPage = Attachment::query()
+            ->where(function ($query) use ($project): void {
+                $query->whereBelongsTo($project)->orWhereHas('task', fn ($taskQuery) => $taskQuery->whereBelongsTo($project));
+            })
+            ->whereNotNull('task_id')
+            ->with(['uploader', 'task'])
+            ->latest()
+            ->paginate(50)
+            ->withQueryString();
 
         return Inertia::render('projects/Files', [
             'workspace' => $workspace->only(['id', 'name']),
@@ -30,14 +39,7 @@ class ProjectAttachmentController extends Controller
                 'identifier' => $project->identifier,
                 'archived_at' => $project->archived_at?->toIso8601String(),
             ],
-            'files' => Attachment::query()
-                ->where(function ($query) use ($project): void {
-                    $query->whereBelongsTo($project)->orWhereHas('task', fn ($taskQuery) => $taskQuery->whereBelongsTo($project));
-                })
-                ->whereNotNull('task_id')
-                ->with(['uploader', 'task'])
-                ->latest()
-                ->get()
+            'files' => $filesPage->getCollection()
                 ->map(fn ($attachment): array => [
                     'id' => $attachment->id,
                     'original_name' => $attachment->original_name,
@@ -47,6 +49,15 @@ class ProjectAttachmentController extends Controller
                     'created_at' => $attachment->created_at?->toIso8601String(),
                     'uploader' => $attachment->uploader?->only(['id', 'name', 'email']),
                 ])->values(),
+            'filesPagination' => [
+                'current_page' => $filesPage->currentPage(),
+                'last_page' => $filesPage->lastPage(),
+                'total' => $filesPage->total(),
+                'from' => $filesPage->firstItem(),
+                'to' => $filesPage->lastItem(),
+                'previous_url' => $filesPage->previousPageUrl(),
+                'next_url' => $filesPage->nextPageUrl(),
+            ],
             'canManage' => Gate::allows('update', $project),
         ]);
     }

@@ -2,7 +2,6 @@
 
 namespace Database\Factories;
 
-use App\Enums\ProjectStatus;
 use App\Enums\ProjectVisibility;
 use App\Models\Project;
 use App\Models\Unit;
@@ -30,7 +29,6 @@ class ProjectFactory extends Factory
             'identifier' => strtoupper(fake()->unique()->lexify('???')),
             'description' => fake()->optional()->sentence(),
             'visibility' => ProjectVisibility::Unit,
-            'status' => ProjectStatus::Draft,
             'project_lead_id' => null,
             'default_assignee_id' => null,
             'created_by_id' => User::factory(),
@@ -44,7 +42,6 @@ class ProjectFactory extends Factory
     public function archived(): static
     {
         return $this->state(fn (): array => [
-            'status' => ProjectStatus::Active,
             'archived_at' => now(),
         ]);
     }

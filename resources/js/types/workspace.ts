@@ -48,6 +48,7 @@ export type UnitContext = {
         role: string | null;
         role_label: string | null;
         can_manage: boolean;
+        can_view_analytics: boolean;
     } | null;
     available: Array<{ id: string; workspace_id: string; name: string }>;
 };

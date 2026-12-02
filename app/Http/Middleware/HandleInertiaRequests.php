@@ -2,10 +2,10 @@
 
 namespace App\Http\Middleware;
 
-use App\Enums\SystemRole;
 use App\Enums\WorkspaceRole;
 use App\Models\Project;
 use App\Models\Unit;
+use App\Models\UnitLead;
 use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Http\Request;
@@ -47,6 +47,11 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            'canManageTeam' => fn (): bool => $request->user()?->isAdmin() === true
+                || $request->user()?->directReports()
+                    ->whereDate('starts_at', '<=', now()->toDateString())
+                    ->where(fn ($query) => $query->whereNull('ends_at')->orWhereDate('ends_at', '>=', now()->toDateString()))
+                    ->exists(),
             'workspaceContext' => fn (): array => $this->workspaceContext($request->user(), $request->route('workspace')),
             'unitContext' => fn (): array => $this->unitContext($request->user(), $request->route('unit'), $request->route('project')),
             'projectContext' => fn (): array => $this->projectContext($request->route('project'), $request->user()),
@@ -117,22 +122,24 @@ class HandleInertiaRequests extends Middleware
             ? $contextUnit->getKey()
             : ($contextProject instanceof Project ? $contextProject->unit_id : $user->active_unit_id);
         $activeMembership = $memberships->firstWhere('unit_id', $contextUnitId);
-        $role = $user->system_role ?? SystemRole::User;
         $workspaceMembership = $activeMembership
             ? $activeMembership->unit->workspace->memberships()->whereBelongsTo($user)->first()
             : null;
         $workspaceRole = $workspaceMembership?->getRawOriginal('role');
+        $role = $workspaceRole ? WorkspaceRole::from((string) $workspaceRole) : null;
         $canManage = $user->isAdmin()
-            || ($workspaceRole && WorkspaceRole::from((string) $workspaceRole)->canManageUnits());
+            || ($role?->canManageUnits() ?? false);
+        $canViewAnalytics = $user->isAdmin() || ($activeMembership && UnitLead::query()->where('unit_id', $activeMembership->unit_id)->where('user_id', $user->id)->exists());
 
         return [
             'active' => $activeMembership ? [
                 'id' => (string) $activeMembership->unit->id,
                 'workspace_id' => (string) $activeMembership->unit->workspace_id,
                 'name' => $activeMembership->unit->name,
-                'role' => $role->value,
-                'role_label' => $role->label(),
+                'role' => $role?->value,
+                'role_label' => $role?->label(),
                 'can_manage' => $canManage,
+                'can_view_analytics' => $canViewAnalytics,
             ] : null,
             'available' => array_values($memberships->map(fn ($membership) => [
                 'id' => (string) $membership->unit->id,

@@ -37,7 +37,7 @@ class ReleasePolicy
      */
     public function update(User $user, Release $release): bool
     {
-        return false;
+        return ! $release->project->isArchived() && $user->can('update', $release->project);
     }
 
     /**

@@ -22,6 +22,7 @@ class ProfileController extends Controller
     {
         return Inertia::render('settings/Profile', [
             'mustVerifyEmail' => config('fortify.email_verification') && $request->user() instanceof MustVerifyEmail,
+            'usesGoogleLogin' => $request->user()->google_id !== null,
             'status' => $request->session()->get('status'),
         ]);
     }

@@ -2,9 +2,11 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\ReleaseStatus;
 use App\Models\Project;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreReleaseRequest extends FormRequest
 {
@@ -23,6 +25,6 @@ class StoreReleaseRequest extends FormRequest
      */
     public function rules(): array
     {
-        return ['name' => ['required', 'string', 'max:120'], 'description' => ['nullable', 'string', 'max:2000'], 'target_date' => ['nullable', 'date'], 'status' => ['required', 'in:draft,planned,released,canceled']];
+        return ['name' => ['required', 'string', 'max:120'], 'description' => ['nullable', 'string', 'max:2000'], 'target_date' => ['nullable', 'date'], 'status' => ['required', Rule::enum(ReleaseStatus::class)]];
     }
 }

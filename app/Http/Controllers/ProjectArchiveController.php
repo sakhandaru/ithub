@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Projects\ArchiveProject;
+use App\Actions\Projects\DeleteProject;
 use App\Actions\Projects\RestoreProject;
 use App\Models\Project;
 use App\Models\Workspace;
@@ -29,5 +30,14 @@ class ProjectArchiveController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Project dipulihkan.']);
 
         return to_route('workspaces.projects.show', [$workspace, $project]);
+    }
+
+    public function destroy(Request $request, Workspace $workspace, Project $project, DeleteProject $deleteProject): RedirectResponse
+    {
+        Gate::authorize('forceDelete', $project);
+        $deleteProject->handle($request->user(), $project);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Project dihapus.']);
+
+        return to_route('workspaces.projects.index', $workspace);
     }
 }

@@ -29,7 +29,7 @@
     import ProjectController from '@/actions/App/Http/Controllers/ProjectController';
     import TaskController from '@/actions/App/Http/Controllers/TaskController';
     import AppHead from '@/components/AppHead.svelte';
-    import UserAvatar from '@/components/UserAvatar.svelte';
+    import PersonChip from '@/components/PersonChip.svelte';
     import DataTable from '@/components/DataTable.svelte';
     import PageHeader from '@/components/PageHeader.svelte';
     import TaskDetail from '../tasks/Show.svelte';
@@ -46,9 +46,10 @@
     type Project = { id: string; name: string; identifier: string; archived_at: string | null };
     type Person = { id: number; name: string; email: string; avatar?: string | null } | null;
     type FileItem = { id: string; original_name: string; mime_type: string; size: number; created_at: string | null; uploader: Person; task: { id: string; identifier: string; title: string } | null };
+    type Pagination = { current_page: number; last_page: number; total: number; from: number | null; to: number | null; previous_url: string | null; next_url: string | null };
     type TaskDetailProps = ComponentProps<typeof TaskDetail>;
 
-    let { workspace, project, files, canManage }: { workspace: Workspace; project: Project; files: FileItem[]; canManage: boolean } = $props();
+    let { workspace, project, files, filesPagination, canManage }: { workspace: Workspace; project: Project; files: FileItem[]; filesPagination: Pagination; canManage: boolean } = $props();
     const workspaceTimezone = $derived(page.props.workspaceContext?.active?.timezone);
     let search = $state('');
     let previewOpen = $state(false);
@@ -135,7 +136,7 @@
                         <td class="w-[32rem] max-w-[32rem] border-l border-border/60 px-2.5 py-2.5">{#if file.task}<button type="button" class="flex min-w-0 max-w-full items-center gap-2 text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" title={`Buka detail ${file.task.identifier}`} onclick={() => { openTaskPeek(file); }}><span class="shrink-0 font-mono text-[11px] text-muted-foreground">{file.task.identifier}</span><span class="min-w-0 truncate text-xs">{file.task.title}</span></button>{:else}<span class="text-muted-foreground">Tanpa Task</span>{/if}</td>
                         <td class="w-32 whitespace-nowrap border-l border-border/60 px-2.5 py-2.5 text-muted-foreground">{file.mime_type}</td>
                         <td class="border-l border-border/60 px-2.5 py-2.5 text-muted-foreground">{formatSize(file.size)}</td>
-                        <td class="border-l border-border/60 px-2.5 py-2.5 text-muted-foreground">{#if file.uploader}<span class="inline-flex max-w-40 items-center gap-1.5 rounded-full border border-border/70 px-1.5 py-0.5 text-[13px] leading-5"><UserAvatar user={file.uploader} size="size-4" label={false} /><span class="truncate">{file.uploader.name}</span></span>{:else}<span>Pengguna</span>{/if}</td>
+                        <td class="border-l border-border/60 px-2.5 py-2.5"><PersonChip user={file.uploader} size="size-4" emptyLabel="Pengguna" class="max-w-40" /></td>
                         <td class="border-l border-border/60 px-2.5 py-2.5 text-muted-foreground">{formatDateTime(file.created_at, workspaceTimezone)}</td>
                         <td class="border-l border-border/60 px-2.5 py-2.5 text-right"><div class="inline-flex items-center gap-1"><button type="button" class="inline-flex size-7 items-center justify-center rounded-md hover:bg-muted" aria-label={`Lihat ${file.original_name}`} title="Lihat" onclick={() => { openPreview(file); }}><View class="size-3.5" aria-hidden="true" /></button><a href={toUrl(ProjectAttachmentController.download({ workspace: workspace.id, project: project.id, attachment: file.id }))} class="inline-flex size-7 items-center justify-center rounded-md hover:bg-muted" aria-label={`Unduh ${file.original_name}`} title="Unduh"><Download class="size-3.5" aria-hidden="true" /></a>{#if canManage}<Form {...ProjectAttachmentController.destroy.form({ workspace: workspace.id, project: project.id, attachment: file.id })}><Button type="submit" variant="ghost" size="icon" class="size-7" aria-label={`Hapus ${file.original_name}`} title="Hapus"><TrashCan class="size-3.5" aria-hidden="true" /></Button></Form>{/if}</div></td>
                     </tr>
@@ -147,6 +148,16 @@
                     <div class="flex flex-col gap-2 border-t border-border/70 px-3 py-2.5 text-[11px] text-muted-foreground sm:flex-row sm:items-center sm:justify-between"><span>Menampilkan {firstFile}–{lastFile} dari {filteredFiles.length} Berkas</span><div class="flex items-center gap-2"><span class="hidden items-center gap-1.5 sm:inline-flex"><CheckCircle2 class="size-3.5" aria-hidden="true" /> Data diperbarui dari Project</span><Select value={String(pagination.pageSize)} onValueChange={(value) => fileTable.setPageSize(Number(value))}><SelectTrigger class="h-8 min-w-[118px] px-2 text-xs" aria-label="Berkas per halaman">{pagination.pageSize} / halaman</SelectTrigger><SelectContent><SelectItem value="10">10 / halaman</SelectItem><SelectItem value="25">25 / halaman</SelectItem><SelectItem value="50">50 / halaman</SelectItem></SelectContent></Select><span class="whitespace-nowrap">{pagination.pageIndex + 1} / {fileTable.getPageCount()}</span><button type="button" class="inline-flex size-8 items-center justify-center rounded-md border border-border/80 hover:bg-muted disabled:pointer-events-none disabled:opacity-40" aria-label="Halaman sebelumnya" disabled={!fileTable.getCanPreviousPage()} onclick={() => fileTable.previousPage()}><ChevronLeft class="size-4" /></button><button type="button" class="inline-flex size-8 items-center justify-center rounded-md border border-border/80 hover:bg-muted disabled:pointer-events-none disabled:opacity-40" aria-label="Halaman berikutnya" disabled={!fileTable.getCanNextPage()} onclick={() => fileTable.nextPage()}><ChevronRight class="size-4" /></button></div></div>
                 {/snippet}
             </DataTable>
+            {#if filesPagination.last_page > 1}
+                <nav class="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-3 py-3 text-xs text-muted-foreground" aria-label="Pagination Berkas Project">
+                    <span>{filesPagination.from ?? 0}–{filesPagination.to ?? 0} dari {filesPagination.total} Berkas</span>
+                    <div class="flex items-center gap-2">
+                        {#if filesPagination.previous_url}<Link href={filesPagination.previous_url} preserveScroll class="rounded-md border border-border px-2.5 py-1.5 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Sebelumnya</Link>{/if}
+                        <span>Halaman {filesPagination.current_page} dari {filesPagination.last_page}</span>
+                        {#if filesPagination.next_url}<Link href={filesPagination.next_url} preserveScroll class="rounded-md border border-border px-2.5 py-1.5 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Berikutnya</Link>{/if}
+                    </div>
+                </nav>
+            {/if}
     </section>
 </div>
 

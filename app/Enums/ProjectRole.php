@@ -18,4 +18,19 @@ enum ProjectRole: string
             self::Viewer => 'Viewer',
         };
     }
+
+    public function canManageProject(): bool
+    {
+        return $this === self::ProjectAdmin;
+    }
+
+    public function canWorkOnTasks(): bool
+    {
+        return $this === self::ProjectAdmin || $this === self::Contributor;
+    }
+
+    public function canComment(): bool
+    {
+        return $this !== self::Viewer;
+    }
 }

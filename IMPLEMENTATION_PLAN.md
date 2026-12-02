@@ -1130,3 +1130,21 @@ Setiap batch idealnya cukup kecil untuk ditinjau dan diuji secara mandiri.
 - Temuan pilot boleh mengubah prioritas batch, tetapi tidak boleh melemahkan authorization, audit, bukti Done, atau data integrity.
 - Workflow bebas, Unit Admin, aset, dokumen, kontrak, lisensi, kepatuhan, dan integrasi eksternal tetap di luar 100% rencana ini.
 - Setelah satu fase selesai, progress checklist dan bagian kondisi awal harus diperbarui agar dokumen tetap mencerminkan kondisi aplikasi.
+
+## 25. Performance Workspace pasca-MVP
+
+Status: **belum dimulai**.
+
+Rencana detail berada di `PERFORMANCE_WORKSPACE_IMPLEMENTATION_PLAN.md` dan menjadi sumber urutan batch `PW-00` sampai `PW-30`.
+
+Urutan resmi:
+
+- PW-00: Product contract dan baseline;
+- PW-01 sampai PW-05: People Manager, Unit Lead, effort, capacity, dan status history;
+- PW-06 sampai PW-11: Daily Plan, rekomendasi, Ruang Kerja Saya, check-in, dan Tugas Saya;
+- PW-12 sampai PW-17: Blocker, bantuan, Team Coordination, workload, dan Dashboard Unit;
+- PW-18 sampai PW-23: Halaman personal, Profil Kerja Anggota, Weekly Review, Project Update, dan Goal;
+- PW-24 sampai PW-27: data quality dan Performance Insight;
+- PW-28 sampai PW-30: governance, pilot Development, dan rollout review.
+
+Fitur Performance Workspace tidak boleh dihitung sebagai MVP Core atau MVP Follow-up yang sudah selesai sebelum acceptance criteria dan pilot terpenuhi.

@@ -18,7 +18,6 @@ test('workspace administrators can create and view a project', function () {
         'identifier' => 'PORTAL',
         'unit_id' => $unit->id,
         'visibility' => ProjectVisibility::Unit->value,
-        'status' => 'draft',
     ]);
 
     $project = Project::query()->firstOrFail();

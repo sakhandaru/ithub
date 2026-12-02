@@ -5,7 +5,6 @@ namespace App\Enums;
 enum TaskStatus: string
 {
     case Backlog = 'backlog';
-    case Todo = 'todo';
     case InProgress = 'in_progress';
     case Review = 'review';
     case Done = 'done';
@@ -16,7 +15,6 @@ enum TaskStatus: string
     {
         return match ($this) {
             self::Backlog => 'Backlog',
-            self::Todo => 'Todo',
             self::InProgress => 'In Progress',
             self::Review => 'Review',
             self::Done => 'Done',
