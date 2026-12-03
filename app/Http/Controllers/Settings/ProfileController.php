@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Laravel\Fortify\Features;
@@ -63,6 +64,13 @@ class ProfileController extends Controller
 
         if ($request->hasFile('avatar')) {
             $oldAvatar = $user->getRawOriginal('avatar');
+            $path = $request->file('avatar')->store('avatars', 'public');
+
+            if ($path === false) {
+                throw ValidationException::withMessages(['avatar' => 'Foto profil gagal disimpan. Periksa kapasitas dan izin penyimpanan.']);
+            }
+
+            $user->avatar = $path;
 
             if ($oldAvatar) {
                 $oldPath = parse_url($oldAvatar, PHP_URL_PATH) ?: $oldAvatar;
@@ -72,9 +80,6 @@ class ProfileController extends Controller
                     Storage::disk('public')->delete($oldPath);
                 }
             }
-
-            $path = $request->file('avatar')->store('avatars', 'public');
-            $user->avatar = $path;
         }
 
         if ($user->isDirty('email')) {

@@ -10,18 +10,16 @@
     import Renew from 'carbon-icons-svelte/lib/Renew.svelte';
     import Sun from 'carbon-icons-svelte/lib/Sun.svelte';
     import Logout from 'carbon-icons-svelte/lib/Logout.svelte';
-    import UserAvatar from 'carbon-icons-svelte/lib/UserAvatar.svelte';
+    import UserAvatarIcon from 'carbon-icons-svelte/lib/UserAvatar.svelte';
     import CommandPalette from '@/components/CommandPalette.svelte';
-    import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
     import { formatDate } from '@/lib/format-date';
     import AppLogo from '@/components/AppLogo.svelte';
-    import PersonChip from '@/components/PersonChip.svelte';
+    import ProfileAvatar from '@/components/UserAvatar.svelte';
     import { dashboard, logout } from '@/routes';
     import { edit as editProfile } from '@/routes/profile';
     import { index as notificationsIndex } from '@/routes/notifications';
     import { toUrl } from '@/lib/utils';
     import { themeState } from '@/lib/theme.svelte';
-    import { getInitials } from '@/lib/initials';
     import type { BreadcrumbItem } from '@/types';
 
     let {
@@ -162,27 +160,21 @@
                 aria-controls="profile-menu"
                 onclick={() => { profileMenuOpen = !profileMenuOpen; notificationOpen = false; }}
             >
-                <Avatar class="size-6 overflow-hidden rounded-full">
-                    {#if auth.user?.avatar}
-                        <AvatarImage src={auth.user.avatar} alt={auth.user.name} />
-                    {/if}
-                    <AvatarFallback class="rounded-full bg-neutral-200 text-xs font-semibold text-black dark:bg-neutral-700 dark:text-white">
-                        {getInitials(auth.user?.name ?? '')}
-                    </AvatarFallback>
-                </Avatar>
+                <ProfileAvatar user={auth.user} size="size-6" label={false} />
             </button>
             {#if profileMenuOpen && auth.user}
                 <div id="profile-menu" role="menu" aria-label="Menu akun" class="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-56 overflow-hidden rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-lg">
                     <div class="flex min-w-0 items-center gap-2 px-3 py-2.5">
-                        <PersonChip user={auth.user} size="size-6" class="min-w-0" />
-                        <div class="min-w-0 text-left">
-                            <p class="truncate text-xs text-muted-foreground">{auth.user.email}</p>
+                        <ProfileAvatar user={auth.user} size="size-8" label={false} />
+                        <div class="min-w-0 flex-1 text-left">
+                            <p class="truncate text-sm font-medium" title={auth.user.name}>{auth.user.name}</p>
+                            <p class="truncate text-xs text-muted-foreground" title={auth.user.email}>{auth.user.email}</p>
                             {#if activeUnitRole}<p class="truncate text-xs text-muted-foreground">{activeUnitRole}</p>{/if}
                         </div>
                     </div>
                     <div class="my-1 h-px bg-border"></div>
                     <Link href={toUrl(editProfile())} prefetch class="flex min-h-9 items-center gap-2 rounded-md px-3 text-sm hover:bg-muted focus-visible:bg-muted" role="menuitem" onclick={() => { profileMenuOpen = false; }}>
-                        <UserAvatar class="size-4" aria-hidden="true" />
+                        <UserAvatarIcon class="size-4" aria-hidden="true" />
                         Profil
                     </Link>
                     <Link href={logout()} as="button" class="flex min-h-9 w-full items-center gap-2 rounded-md px-3 text-left text-sm hover:bg-muted focus-visible:bg-muted" role="menuitem" onclick={() => { profileMenuOpen = false; }}>
