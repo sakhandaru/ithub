@@ -14,6 +14,7 @@
         id,
         name,
         size = 'size-5',
+        subtle = false,
         class: className = '',
     }: {
         value?: string;
@@ -24,6 +25,7 @@
         id?: string;
         name?: string;
         size?: 'size-4' | 'size-5' | 'size-6' | 'size-8';
+        subtle?: boolean;
         class?: string;
     } = $props();
 
@@ -31,7 +33,7 @@
 </script>
 
 <Select bind:value>
-    <SelectTrigger {id} class={`h-8 w-full rounded-md border border-border/70 bg-surface-2/70 px-3 text-xs shadow-none focus:ring-2 focus:ring-ring ${className}`}>
+    <SelectTrigger {id} class={`h-8 w-full rounded-md ${subtle ? 'border border-border/50 bg-muted/40 hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring' : 'border border-border/70 bg-surface-2/70 focus:ring-2 focus:ring-ring'} px-3 text-xs shadow-none ${className}`}>
         {#if selectedMember}
             <PersonChip user={selectedMember} {size} />
         {:else if leadingOption && value === leadingOption.value}

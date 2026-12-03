@@ -134,7 +134,7 @@
                     <div class="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center">
                         <Label for="project-unit" class="text-sm font-normal text-muted-foreground">Unit utama</Label>
                         <Select value={selectedUnit} onValueChange={(value) => { selectedUnit = value; }}>
-                            <SelectTrigger id="project-unit" class="h-8 w-full rounded-md border border-border/70 bg-surface-2/70 px-3 text-xs shadow-none focus:ring-2 focus:ring-ring"><span class={selectedUnit ? 'text-foreground' : 'text-muted-foreground'}>{units.find((unit) => unit.id === selectedUnit)?.name ?? 'Pilih Unit'}</span></SelectTrigger>
+                            <SelectTrigger id="project-unit" class="h-8 w-full rounded-md border border-border/50 bg-muted/40 px-3 text-xs shadow-none focus:ring-2 focus:ring-ring"><span class={selectedUnit ? 'text-foreground' : 'text-muted-foreground'}>{units.find((unit) => unit.id === selectedUnit)?.name ?? 'Pilih Unit'}</span></SelectTrigger>
                             <SelectContent>
                                 {#each units as unit (unit.id)}<SelectItem value={unit.id}>{unit.name}</SelectItem>{/each}
                             </SelectContent>
@@ -147,7 +147,7 @@
                         <Label for="project-visibility" class="text-sm font-normal text-muted-foreground">Visibility</Label>
                         <div class="grid gap-1.5">
                             <Select value={selectedVisibility} onValueChange={(value) => { selectedVisibility = value; }}>
-                                <SelectTrigger id="project-visibility" class="h-8 w-full max-w-full rounded-md border border-border/70 bg-surface-2/70 px-3 text-xs shadow-none focus:ring-2 focus:ring-ring"><span>{visibilities.find((visibility) => visibility.value === selectedVisibility)?.label ?? 'Pilih visibility'}</span></SelectTrigger>
+                                <SelectTrigger id="project-visibility" class="h-8 w-full max-w-full rounded-md border border-border/50 bg-muted/40 px-3 text-xs shadow-none focus:ring-2 focus:ring-ring"><span>{visibilities.find((visibility) => visibility.value === selectedVisibility)?.label ?? 'Pilih visibility'}</span></SelectTrigger>
                                 <SelectContent>
                                     {#each visibilities as visibility}
                                         <SelectItem value={visibility.value} class="items-start py-2">
@@ -166,14 +166,14 @@
 
                     <div class="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center">
                         <Label for="project-lead" class="text-sm font-normal text-muted-foreground">Project Lead</Label>
-                        <PersonSelect bind:value={selectedLead} {members} id="project-lead" leadingOption={{ value: 'self', label: 'Saya' }} placeholder="Pilih Project Lead" />
+                        <PersonSelect bind:value={selectedLead} {members} subtle id="project-lead" leadingOption={{ value: 'self', label: 'Saya' }} placeholder="Pilih Project Lead" />
                         <input type="hidden" name="project_lead_id" value={selectedLead === 'self' ? '' : selectedLead} />
                         <InputError message={errors.project_lead_id} />
                     </div>
 
                     <div class="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center">
                         <Label for="default-assignee" class="text-sm font-normal text-muted-foreground">PIC default</Label>
-                        <PersonSelect bind:value={selectedAssignee} {members} id="default-assignee" emptyOption={{ value: 'none', label: 'Tanpa PIC' }} placeholder="Pilih PIC" />
+                        <PersonSelect bind:value={selectedAssignee} {members} subtle id="default-assignee" emptyOption={{ value: 'none', label: 'Tanpa PIC' }} placeholder="Pilih PIC" />
                         <input type="hidden" name="default_assignee_id" value={selectedAssignee === 'none' ? '' : selectedAssignee} />
                         <InputError message={errors.default_assignee_id} />
                     </div>
@@ -181,7 +181,7 @@
                     <div class="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center">
                         <Label for="target-date" class="text-sm font-normal text-muted-foreground">Deadline</Label>
                         <div class="grid gap-1.5">
-                            <Input id="target-date" name="target_date" type="date" class="h-8 w-fit max-w-full border-0 bg-muted/30 px-2 text-sm shadow-none focus-visible:ring-0" />
+                            <Input id="target-date" name="target_date" type="date" class="h-8 w-fit max-w-full rounded-md border border-border/50 bg-muted/40 px-2 text-sm shadow-none focus-visible:ring-0" />
                             <p class="text-xs leading-5 text-muted-foreground">Tanggal target penyelesaian Project.</p>
                             <InputError message={errors.target_date} />
                         </div>
