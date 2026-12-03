@@ -172,7 +172,7 @@
                             {#each members as member (member.id)}
                                 <label class="flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-sm hover:bg-muted">
                                     <input type="checkbox" checked={selectedMentionIds.includes(String(member.id))} onchange={() => { toggleMention(member.id); }} class="size-4 rounded border-input text-primary focus:ring-ring" />
-                                     />
+                                    <PersonChip user={member} size="size-5" class="min-w-0 flex-1 border-0 px-0 py-0 text-foreground" />
                                 </label>
                             {/each}
                         </div>
