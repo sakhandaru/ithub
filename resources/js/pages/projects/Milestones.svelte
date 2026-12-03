@@ -42,7 +42,7 @@
     type Workspace = { id: string; name: string };
     type Project = { id: string; name: string; identifier: string; archived_at: string | null; archived: boolean };
     type Milestone = { id: string; name: string; target_date: string | null; release_id: string | null; tasks_count: number; completed_tasks_count: number; progress: number };
-    type Task = { id: string; identifier: string; title: string; module_id: string | null; milestone_id: string | null };
+    type Task = { id: string; identifier: string; title: string; status: string; module_id: string | null; milestone_id: string | null };
 
     type Release = { id: string; name: string };
     let { workspace, project, milestones, tasks, releases, canManage }: { workspace: Workspace; project: Project; milestones: Milestone[]; tasks: Task[]; releases: Release[]; canManage: boolean } = $props();
@@ -176,7 +176,7 @@
                 {#snippet children(row)}
                     {@const milestone = row.original}
                     <tr class="group border-b border-border/60 transition-colors last:border-b-0 hover:bg-muted/25">
-                        <td class="px-3 py-2.5"><div class="flex items-center gap-2"><Flag class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span class="font-medium">{milestone.name}</span></div><TaskAssignment workspaceId={workspace.id} projectId={project.id} targetId={milestone.id} field="milestone_id" {tasks} {canManage} archived={project.archived} /></td>
+                        <td class="px-3 py-2.5"><div class="flex items-center gap-2"><Flag class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span class="font-medium">{milestone.name}</span></div><TaskAssignment workspaceId={workspace.id} projectId={project.id} targetId={milestone.id} targetName={milestone.name} relationLabel="Milestone" field="milestone_id" {tasks} {canManage} archived={project.archived} /></td>
                         <td class="border-l border-border/60 px-3 py-2.5 text-muted-foreground"><span class={`inline-flex min-h-6 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] leading-4 ${isOverdue(milestone.target_date) && milestone.progress < 100 ? 'border-destructive/30 bg-destructive/10 text-destructive' : 'border-border/70'}`}><Calendar class="size-3" aria-hidden="true" />{milestone.target_date ? formatDate(milestone.target_date) : 'Tanpa target'}</span></td>
                         <td class="w-[24rem] max-w-[24rem] border-l border-border/60 px-3 py-2.5"><div class="inline-flex max-w-full items-center gap-2 text-left"><span class="flex shrink-0 gap-0.5 overflow-hidden" aria-hidden="true">{#each Array.from({ length: progressSegmentCount }) as _, index}<span class="h-6 w-1 shrink-0 rounded-sm {index < Math.round((milestone.progress / 100) * progressSegmentCount) ? 'bg-emerald-500' : 'bg-muted'}"></span>{/each}</span><span class="w-10 shrink-0 text-right text-sm font-semibold text-muted-foreground">{milestone.progress}%</span></div></td>
                         <td class="border-l border-border/60 px-3 py-2.5"><Badge variant="outline" class="min-h-6 rounded-full px-2 py-0.5 text-[11px] leading-4"><CheckmarkOutline class="size-3" aria-hidden="true" />{milestone.completed_tasks_count}/{milestone.tasks_count}</Badge></td>

@@ -8,6 +8,7 @@ use App\Enums\TaskStatus;
 use App\Http\Requests\StoreModuleRequest;
 use App\Models\Module;
 use App\Models\Project;
+use App\Models\Task;
 use App\Models\Workspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
@@ -23,7 +24,14 @@ class ModuleController extends Controller
         return Inertia::render('projects/Modules', [
             'workspace' => $workspace->only(['id', 'name']),
             'project' => $project->only(['id', 'name', 'identifier', 'archived_at']) + ['archived' => $project->isArchived()],
-            'tasks' => $project->tasks()->orderBy('identifier')->get(['id', 'identifier', 'title', 'module_id', 'milestone_id']),
+            'tasks' => $project->tasks()->orderBy('identifier')->get(['id', 'identifier', 'title', 'status', 'module_id', 'milestone_id'])->map(fn (Task $task): array => [
+                'id' => $task->id,
+                'identifier' => $task->identifier,
+                'title' => $task->title,
+                'status' => $task->status->value,
+                'module_id' => $task->module_id,
+                'milestone_id' => $task->milestone_id,
+            ])->values(),
             'modules' => $project->modules()->withCount(['tasks', 'tasks as completed_tasks_count' => fn ($query) => $query->where('status', TaskStatus::Done->value)])->orderBy('name')->get(['id', 'name', 'description'])->map(function (Module $module): array {
                 $statusCounts = $module->tasks()->selectRaw('status, COUNT(*) as aggregate')->groupBy('status')->pluck('aggregate', 'status');
 

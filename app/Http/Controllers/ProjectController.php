@@ -79,7 +79,7 @@ class ProjectController extends Controller
                 'email' => $membership->user->email,
                 'avatar' => $membership->user->avatar,
             ])->values(),
-            'visibilities' => collect(ProjectVisibility::cases())->map(fn (ProjectVisibility $visibility): array => ['value' => $visibility->value, 'label' => $visibility->label()]),
+            'visibilities' => collect([ProjectVisibility::Unit, ProjectVisibility::Private])->map(fn (ProjectVisibility $visibility): array => ['value' => $visibility->value, 'label' => $visibility->label()]),
         ];
     }
 

@@ -45,7 +45,6 @@
     let selectedVisibility = $state('unit');
     let selectedLead = $state('self');
     let selectedAssignee = $state('none');
-
     function filteredEmojiGroups(): EmojiGroup[] {
         return emojiGroups;
     }
@@ -116,7 +115,7 @@
                                 </div>
                             {/if}
                         </div>
-                        <Input id="project-name" name="name" class="h-auto min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 text-2xl font-medium shadow-none focus-visible:ring-0" required maxlength={120} autocomplete="off" autofocus placeholder="Nama Project" />
+                        <Input id="project-name" name="name" class="h-auto min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 text-2xl font-medium shadow-none placeholder:font-light placeholder:text-muted-foreground/40 focus-visible:ring-0" required maxlength={120} autocomplete="off" autofocus placeholder="Nama Project" />
                     </div>
                     <InputError message={errors.name} />
                     <InputError message={errors.icon} />
@@ -146,14 +145,23 @@
 
                     <div class="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center">
                         <Label for="project-visibility" class="text-sm font-normal text-muted-foreground">Visibility</Label>
-                        <Select value={selectedVisibility} onValueChange={(value) => { selectedVisibility = value; }}>
-                            <SelectTrigger id="project-visibility" class="h-8 w-fit min-w-40 max-w-full rounded-md border border-border/70 bg-surface-2/70 px-3 text-xs shadow-none focus:ring-2 focus:ring-ring"><span>{visibilities.find((visibility) => visibility.value === selectedVisibility)?.label ?? 'Pilih visibility'}</span></SelectTrigger>
-                            <SelectContent>
-                                {#each visibilities as visibility}<SelectItem value={visibility.value}>{visibility.label}</SelectItem>{/each}
-                            </SelectContent>
-                        </Select>
-                        <input type="hidden" name="visibility" value={selectedVisibility} required />
-                        <InputError message={errors.visibility} />
+                        <div class="grid gap-1.5">
+                            <Select value={selectedVisibility} onValueChange={(value) => { selectedVisibility = value; }}>
+                                <SelectTrigger id="project-visibility" class="h-8 w-full max-w-full rounded-md border border-border/70 bg-surface-2/70 px-3 text-xs shadow-none focus:ring-2 focus:ring-ring"><span>{visibilities.find((visibility) => visibility.value === selectedVisibility)?.label ?? 'Pilih visibility'}</span></SelectTrigger>
+                                <SelectContent>
+                                    {#each visibilities as visibility}
+                                        <SelectItem value={visibility.value} class="items-start py-2">
+                                            <span class="grid gap-0.5">
+                                                <span class="font-medium">{visibility.label}</span>
+                                                <span class="text-xs font-normal text-muted-foreground">{visibility.value === 'unit' ? 'Dapat dilihat anggota Unit utama yang dipilih.' : 'Hanya dapat dilihat anggota Project.'}</span>
+                                            </span>
+                                        </SelectItem>
+                                    {/each}
+                                </SelectContent>
+                            </Select>
+                            <input type="hidden" name="visibility" value={selectedVisibility} required />
+                            <InputError message={errors.visibility} />
+                        </div>
                     </div>
 
                     <div class="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center">
@@ -171,11 +179,11 @@
                     </div>
 
                     <div class="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center">
-                        <div class="text-sm text-muted-foreground">Tanggal</div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <Input id="start-date" name="start_date" type="date" class="h-8 w-auto border-0 bg-muted/30 px-2 text-sm shadow-none focus-visible:ring-0" />
-                            <span class="text-muted-foreground">→</span>
-                            <Input id="target-date" name="target_date" type="date" class="h-8 w-auto border-0 bg-muted/30 px-2 text-sm shadow-none focus-visible:ring-0" />
+                        <Label for="target-date" class="text-sm font-normal text-muted-foreground">Deadline</Label>
+                        <div class="grid gap-1.5">
+                            <Input id="target-date" name="target_date" type="date" class="h-8 w-fit max-w-full border-0 bg-muted/30 px-2 text-sm shadow-none focus-visible:ring-0" />
+                            <p class="text-xs leading-5 text-muted-foreground">Tanggal target penyelesaian Project.</p>
+                            <InputError message={errors.target_date} />
                         </div>
                     </div>
                 </div>

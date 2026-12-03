@@ -8,6 +8,7 @@ use App\Enums\TaskStatus;
 use App\Http\Requests\StoreMilestoneRequest;
 use App\Models\Milestone;
 use App\Models\Project;
+use App\Models\Task;
 use App\Models\Workspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
@@ -25,7 +26,14 @@ class MilestoneController extends Controller
             'project' => $project->only(['id', 'name', 'identifier', 'archived_at']) + [
                 'archived' => $project->isArchived(),
             ],
-            'tasks' => $project->tasks()->orderBy('identifier')->get(['id', 'identifier', 'title', 'module_id', 'milestone_id']),
+            'tasks' => $project->tasks()->orderBy('identifier')->get(['id', 'identifier', 'title', 'status', 'module_id', 'milestone_id'])->map(fn (Task $task): array => [
+                'id' => $task->id,
+                'identifier' => $task->identifier,
+                'title' => $task->title,
+                'status' => $task->status->value,
+                'module_id' => $task->module_id,
+                'milestone_id' => $task->milestone_id,
+            ])->values(),
             'milestones' => $project->milestones()
                 ->withCount([
                     'tasks',

@@ -37,7 +37,7 @@ final class CreateProject
                 'project_lead_id' => $attributes['project_lead_id'] ?? $creator->getKey(),
                 'default_assignee_id' => $attributes['default_assignee_id'] ?? null,
                 'created_by_id' => $creator->getKey(),
-                'start_date' => $attributes['start_date'] ?? null,
+                'start_date' => $attributes['start_date'] ?? now()->toDateString(),
                 'target_date' => $attributes['target_date'] ?? null,
             ]);
 

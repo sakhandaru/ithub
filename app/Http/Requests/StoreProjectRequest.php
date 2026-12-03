@@ -41,8 +41,7 @@ class StoreProjectRequest extends FormRequest
             'visibility' => ['required', Rule::enum(ProjectVisibility::class)],
             'project_lead_id' => ['nullable', 'integer', Rule::exists('users', 'id')],
             'default_assignee_id' => ['nullable', 'integer', Rule::exists('users', 'id')],
-            'start_date' => ['nullable', 'date'],
-            'target_date' => ['nullable', 'date', 'after_or_equal:start_date'],
+            'target_date' => ['nullable', 'date'],
         ];
     }
 
@@ -92,7 +91,6 @@ class StoreProjectRequest extends FormRequest
             'unit_id.required' => 'Unit utama wajib dipilih.',
             'unit_id.exists' => 'Unit yang dipilih tidak ditemukan.',
             'visibility.enum' => 'Visibility Project tidak valid.',
-            'target_date.after_or_equal' => 'Target selesai tidak boleh sebelum tanggal mulai.',
         ];
     }
 }
