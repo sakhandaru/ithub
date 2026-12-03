@@ -7,7 +7,6 @@ use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
-use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -45,27 +44,6 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, PasskeyAuthenticatable;
-
-    protected function avatar(): Attribute
-    {
-        return Attribute::get(function (?string $value): ?string {
-            if ($value === null || $value === '') {
-                return null;
-            }
-
-            $path = parse_url($value, PHP_URL_PATH) ?: $value;
-
-            if (str_starts_with($path, '/storage/avatars/')) {
-                return $path;
-            }
-
-            if (str_starts_with($path, 'avatars/')) {
-                return '/storage/'.$path;
-            }
-
-            return $value;
-        });
-    }
 
     /** @return BelongsTo<Workspace, $this> */
     public function activeWorkspace(): BelongsTo
