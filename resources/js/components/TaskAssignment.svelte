@@ -4,6 +4,7 @@
     import Search from 'carbon-icons-svelte/lib/Search.svelte';
     import Add from 'carbon-icons-svelte/lib/Add.svelte';
     import Close from 'carbon-icons-svelte/lib/Close.svelte';
+    import Link from 'carbon-icons-svelte/lib/Link.svelte';
     import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
     import { Input } from '@/components/ui/input';
     import { toUrl } from '@/lib/utils';
@@ -94,7 +95,7 @@
                                 <span class="truncate font-medium text-muted-foreground">{task.identifier}</span>
                                 <span class="truncate text-sm">{task.title}</span>
                                 <span class={`hidden w-fit shrink-0 justify-self-start whitespace-nowrap rounded-full border px-2 py-0.5 text-left text-[10px] font-medium sm:inline-flex ${statusColors[task.status] ?? statusColors.backlog}`}>{statusLabels[task.status] ?? task.status}</span>
-                                <button type="button" class="justify-self-end rounded px-2 py-1 text-xs text-primary hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50" disabled={saving} onclick={() => setAssignment(task.id, targetId)}>{task[field] ? 'Pindahkan' : 'Hubungkan'}</button>
+                                <button type="button" class="inline-flex size-11 shrink-0 items-center justify-center justify-self-end rounded-md text-primary hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50" aria-label={`${task[field] ? 'Pindahkan' : 'Hubungkan'} Task ${task.identifier}`} title={task[field] ? 'Pindahkan' : 'Hubungkan'} disabled={saving} onclick={() => setAssignment(task.id, targetId)}><Link class="size-4" aria-hidden="true" /></button>
                             </li>
                         {/each}
                     </ul>
