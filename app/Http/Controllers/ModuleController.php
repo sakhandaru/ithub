@@ -23,6 +23,7 @@ class ModuleController extends Controller
         return Inertia::render('projects/Modules', [
             'workspace' => $workspace->only(['id', 'name']),
             'project' => $project->only(['id', 'name', 'identifier', 'archived_at']) + ['archived' => $project->isArchived()],
+            'tasks' => $project->tasks()->orderBy('identifier')->get(['id', 'identifier', 'title', 'module_id', 'milestone_id']),
             'modules' => $project->modules()->withCount(['tasks', 'tasks as completed_tasks_count' => fn ($query) => $query->where('status', TaskStatus::Done->value)])->orderBy('name')->get(['id', 'name', 'description'])->map(function (Module $module): array {
                 $statusCounts = $module->tasks()->selectRaw('status, COUNT(*) as aggregate')->groupBy('status')->pluck('aggregate', 'status');
 

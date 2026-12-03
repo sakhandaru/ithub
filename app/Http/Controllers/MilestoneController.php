@@ -25,6 +25,7 @@ class MilestoneController extends Controller
             'project' => $project->only(['id', 'name', 'identifier', 'archived_at']) + [
                 'archived' => $project->isArchived(),
             ],
+            'tasks' => $project->tasks()->orderBy('identifier')->get(['id', 'identifier', 'title', 'module_id', 'milestone_id']),
             'milestones' => $project->milestones()
                 ->withCount([
                     'tasks',
