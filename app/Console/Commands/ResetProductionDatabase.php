@@ -9,6 +9,7 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 #[Signature('ithub:reset-production {--force : Continue after confirming the production reset}')]
@@ -75,7 +76,13 @@ class ResetProductionDatabase extends Command
             return self::SUCCESS;
         }
 
-        $exitCode = Artisan::call('migrate:fresh', ['--force' => true]);
+        DB::prohibitDestructiveCommands(false);
+
+        try {
+            $exitCode = Artisan::call('migrate:fresh', ['--force' => true]);
+        } finally {
+            DB::prohibitDestructiveCommands();
+        }
         $this->output->write(Artisan::output());
 
         if ($exitCode !== self::SUCCESS) {
