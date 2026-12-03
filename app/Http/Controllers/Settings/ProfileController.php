@@ -62,13 +62,19 @@ class ProfileController extends Controller
         $user->fill($request->safe()->except(['avatar']));
 
         if ($request->hasFile('avatar')) {
-            if ($user->avatar) {
-                $oldPath = str_replace('/storage/', '', parse_url($user->avatar, PHP_URL_PATH) ?? '');
-                Storage::disk('public')->delete($oldPath);
+            $oldAvatar = $user->getRawOriginal('avatar');
+
+            if ($oldAvatar) {
+                $oldPath = parse_url($oldAvatar, PHP_URL_PATH) ?: $oldAvatar;
+                $oldPath = preg_replace('#^/storage/#', '', $oldPath);
+
+                if (str_starts_with($oldPath, 'avatars/')) {
+                    Storage::disk('public')->delete($oldPath);
+                }
             }
 
             $path = $request->file('avatar')->store('avatars', 'public');
-            $user->avatar = Storage::disk('public')->url($path);
+            $user->avatar = $path;
         }
 
         if ($user->isDirty('email')) {
