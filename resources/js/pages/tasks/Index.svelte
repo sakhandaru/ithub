@@ -78,7 +78,7 @@
         due_date: CalendarDays,
         assignee: User,
     };
-    type SavedView = { id: string; name: string; filters: Record<string, string | number | undefined>; grouping: 'none' | 'status' | 'assignee' | 'milestone'; compact: boolean };
+    type SavedView = { id: string; name: string; filters: Record<string, string | number | undefined>; grouping: 'none' | 'status' | 'assignee' | 'milestone' | 'module'; compact: boolean };
     type Pagination = { current_page: number; last_page: number; total: number; from: number | null; to: number | null; previous_url: string | null; next_url: string | null };
     type TaskDetailProps = ComponentProps<typeof TaskDetail>;
     type LegacySavedView = { id: string; name: string; query: Record<string, string | number | undefined>; grouping: SavedView['grouping']; compact: boolean };
@@ -97,7 +97,7 @@
     let createAssigneeId = $state('none');
     let createPriority = $state('medium');
     let createStatus = $state('backlog');
-    let grouping = $state<'none' | 'status' | 'assignee' | 'milestone'>('status');
+    let grouping = $state<'none' | 'status' | 'assignee' | 'milestone' | 'module'>('status');
     let savedViews = $state<SavedView[]>([]);
     let saveViewOpen = $state(false);
     let deleteViewOpen = $state(false);
@@ -232,12 +232,16 @@
                 ? task.status
                 : grouping === 'assignee'
                     ? task.assignee?.id?.toString() ?? 'unassigned'
-                    : task.milestone?.id ?? 'no-milestone';
+                    : grouping === 'milestone'
+                        ? task.milestone?.id ?? 'no-milestone'
+                        : task.module?.id ?? 'no-module';
             const label = grouping === 'status'
                 ? task.status_label
                 : grouping === 'assignee'
                     ? task.assignee?.name ?? 'Belum ada PIC'
-                    : task.milestone?.name ?? 'Tanpa milestone';
+                    : grouping === 'milestone'
+                        ? task.milestone?.name ?? 'Tanpa milestone'
+                        : task.module?.name ?? 'Tanpa modul';
             const group = groups.get(key) ?? { key, label, person: grouping === 'assignee' ? task.assignee : null, tasks: [] };
             group.tasks.push(task);
             groups.set(key, group);
@@ -265,7 +269,9 @@
             ? task.status
             : grouping === 'assignee'
                 ? task.assignee?.id?.toString() ?? 'unassigned'
-                : task.milestone?.id ?? 'no-milestone';
+                : grouping === 'milestone'
+                    ? task.milestone?.id ?? 'no-milestone'
+                    : task.module?.id ?? 'no-module';
     }
 
     function groupForTask(task: Task): TaskGroup | undefined {
@@ -321,7 +327,7 @@
     }
 
     function groupingLabel(value: SavedView['grouping']): string {
-        return { none: 'Tanpa grouping', status: 'Status', assignee: 'PIC', milestone: 'Milestone' }[value];
+        return { none: 'Tanpa grouping', status: 'Status', assignee: 'PIC', milestone: 'Milestone', module: 'Modul' }[value];
     }
 
     const visibleGrouping = $derived(view === 'board' && grouping === 'status' ? 'none' : grouping);
@@ -459,6 +465,7 @@
                         {#if view === 'list'}<DropdownMenuItem class={visibleGrouping === 'status' ? 'bg-muted' : ''} onclick={() => setGrouping('status')}>{#if visibleGrouping === 'status'}<Check class="size-3.5" />{/if}Status</DropdownMenuItem>{/if}
                         <DropdownMenuItem class={visibleGrouping === 'assignee' ? 'bg-muted' : ''} onclick={() => setGrouping('assignee')}>{#if visibleGrouping === 'assignee'}<Check class="size-3.5" />{/if}PIC</DropdownMenuItem>
                         <DropdownMenuItem class={visibleGrouping === 'milestone' ? 'bg-muted' : ''} onclick={() => setGrouping('milestone')}>{#if visibleGrouping === 'milestone'}<Check class="size-3.5" />{/if}Milestone</DropdownMenuItem>
+                        <DropdownMenuItem class={visibleGrouping === 'module' ? 'bg-muted' : ''} onclick={() => setGrouping('module')}>{#if visibleGrouping === 'module'}<Check class="size-3.5" />{/if}Modul</DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
             {/if}
@@ -759,7 +766,7 @@
                     <label class="grid gap-2 text-sm font-medium" for="edit-saved-view-name">Nama view<input id="edit-saved-view-name" name="name" bind:value={viewName} maxlength="120" class="h-10 rounded-md border border-input bg-background px-3 text-sm font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring" required /></label>
                     <InputError message={errors.name} />
                     {#each Object.entries(view.filters) as [key, value]}<input type="hidden" name={'filters[' + key + ']'} value={value ?? ''} />{/each}
-                    <label class="grid gap-2 text-sm font-medium" for="edit-saved-view-grouping">Kelompokkan<select id="edit-saved-view-grouping" name="grouping" bind:value={editGrouping} class="h-10 rounded-md border border-input bg-background px-3 text-sm font-normal"><option value="none">Tanpa grouping</option><option value="status">Status</option><option value="assignee">PIC</option><option value="milestone">Milestone</option></select></label>
+                    <label class="grid gap-2 text-sm font-medium" for="edit-saved-view-grouping">Kelompokkan<select id="edit-saved-view-grouping" name="grouping" bind:value={editGrouping} class="h-10 rounded-md border border-input bg-background px-3 text-sm font-normal"><option value="none">Tanpa grouping</option><option value="status">Status</option><option value="assignee">PIC</option><option value="milestone">Milestone</option><option value="module">Modul</option></select></label>
                     <label class="flex min-h-10 items-center gap-3 text-sm font-medium"><input type="hidden" name="compact" value="0" /><input type="checkbox" name="compact" value="1" bind:checked={editCompact} class="size-4" />Tampilan ringkas</label>
                     <InputError message={errors.filters} />
                     <InputError message={errors.grouping} />

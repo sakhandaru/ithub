@@ -30,7 +30,7 @@
     type Project = { id: string; name: string; identifier: string; archived_at: string | null };
     type Status = { value: string; label: string };
     type Task = { id: string; identifier: string; title: string; status: string; status_label: string; priority_label: string | null; assignee: { id: number; name: string } | null; due_date: string | null; milestone: { id: string; name: string; target_date: string | null } | null; module: { id: string; name: string; description: string | null } | null };
-    type Grouping = 'none' | 'assignee' | 'milestone';
+    type Grouping = 'none' | 'assignee' | 'milestone' | 'module';
 
     type Filters = { status: string; priority: string; assignee: string; requester: string; milestone: string; preset: string; no_deadline: boolean; no_evidence: boolean; search: string; sort: string; direction: string };
     let { workspace, project, tasks, statuses, filters, allowedTransitions, grouping = 'none', embedded = false, onCreateTask }: { workspace: Workspace; project: Project; tasks: Task[]; statuses: Status[]; filters: Filters; allowedTransitions: Record<string, string[]>; grouping?: Grouping; embedded?: boolean; onCreateTask?: (status: string) => void } = $props();

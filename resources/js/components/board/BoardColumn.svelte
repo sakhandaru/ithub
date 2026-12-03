@@ -12,7 +12,7 @@
     type Project = { id: string; name: string; identifier: string; archived_at: string | null };
     type Status = { value: string; label: string };
     type Task = { id: string; identifier: string; title: string; status: string; status_label: string; priority_label: string | null; assignee: { id: number; name: string } | null; due_date: string | null; milestone: { id: string; name: string; target_date: string | null } | null; module: { id: string; name: string; description: string | null } | null };
-    type Grouping = 'none' | 'assignee' | 'milestone';
+    type Grouping = 'none' | 'assignee' | 'milestone' | 'module';
 
     let { workspace, project, status, tasks, statuses, allowedTransitions, grouping = 'none', compact, busyTaskId, disabled, isOverdue, statusVariant, taskDetailUrl, onRequestTransition, onCreateTask }: {
         workspace: Workspace;
@@ -39,8 +39,8 @@
 
         const groups = new Map<string, TaskGroup>();
         for (const task of tasks) {
-            const key = grouping === 'assignee' ? task.assignee?.id.toString() ?? 'unassigned' : task.milestone?.id ?? 'no-milestone';
-            const label = grouping === 'assignee' ? task.assignee?.name ?? 'Belum ada PIC' : task.milestone?.name ?? 'Tanpa milestone';
+            const key = grouping === 'assignee' ? task.assignee?.id.toString() ?? 'unassigned' : grouping === 'milestone' ? task.milestone?.id ?? 'no-milestone' : task.module?.id ?? 'no-module';
+            const label = grouping === 'assignee' ? task.assignee?.name ?? 'Belum ada PIC' : grouping === 'milestone' ? task.milestone?.name ?? 'Tanpa milestone' : task.module?.name ?? 'Tanpa modul';
             const group = groups.get(key) ?? { key, label, person: grouping === 'assignee' ? task.assignee : null, tasks: [] };
             group.tasks.push(task);
             groups.set(key, group);

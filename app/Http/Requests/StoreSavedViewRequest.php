@@ -40,7 +40,7 @@ class StoreSavedViewRequest extends FormRequest
             'filters.search' => ['nullable', 'string', 'max:200'],
             'filters.sort' => ['nullable', Rule::in(['created_at', 'due_date', 'identifier', 'title', 'status'])],
             'filters.direction' => ['nullable', Rule::in(['asc', 'desc'])],
-            'grouping' => ['required', Rule::in(['none', 'status', 'assignee', 'milestone'])],
+            'grouping' => ['required', Rule::in(['none', 'status', 'assignee', 'milestone', 'module'])],
             'compact' => ['required', 'boolean'],
         ];
     }
