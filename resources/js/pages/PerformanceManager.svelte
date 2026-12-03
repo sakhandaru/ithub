@@ -54,7 +54,7 @@
 
 <AppHead title="Kinerja tim" />
 
-<div class="mx-auto flex min-w-0 w-full max-w-6xl flex-col gap-5 px-4 py-5 sm:px-6 lg:px-8">
+<div class="flex min-w-0 flex-col gap-5 px-4 py-5 sm:px-6 lg:px-8">
     <PageHeader breadcrumbs={[{ label: 'Kinerja tim', icon: 'analytics' }]}>
         {#snippet actions()}
             <div class="flex max-w-full flex-wrap items-center justify-end gap-1.5">

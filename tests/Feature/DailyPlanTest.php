@@ -51,3 +51,19 @@ test('user cannot add another users task to the daily plan', function (): void {
         'task_id' => $task->id,
     ])->assertSessionHasErrors('task_id');
 });
+
+test('user can mark a daily plan item as completed', function (): void {
+    [$user, $task] = dailyPlanFixture();
+
+    $this->actingAs($user)->post(route('daily-plan.items.store'), [
+        'plan_date' => '2026-11-27',
+        'task_id' => $task->id,
+    ]);
+
+    $item = DailyPlan::query()->where('user_id', $user->id)->firstOrFail()->items()->firstOrFail();
+
+    $this->actingAs($user)->patch(route('daily-plan.items.update', $item), ['state' => 'completed'])
+        ->assertRedirect();
+
+    expect($item->fresh()->state)->toBe('completed');
+});

@@ -14,19 +14,18 @@ Route::middleware(['auth'])->group(function () {
 Route::middleware(array_merge(['auth'], config('fortify.email_verification') ? ['verified'] : []))->group(function () {
     Route::delete('settings/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
-    Route::get('settings/security', [SecurityController::class, 'edit'])
-        ->name('security.edit');
+    Route::redirect('settings/security', '/settings/profile')->name('security.edit');
 
     Route::put('settings/password', [SecurityController::class, 'update'])
         ->middleware('throttle:6,1')
         ->name('user-password.update');
 
-    Route::inertia('settings/appearance', 'settings/Appearance')->name('appearance.edit');
+    Route::redirect('settings/appearance', '/settings/profile')->name('appearance.edit');
 });
 
 Route::get('.well-known/passkey-endpoints', function () {
     return response()->json([
-        'enroll' => route('security.edit'),
-        'manage' => route('security.edit'),
+        'enroll' => route('profile.edit'),
+        'manage' => route('profile.edit'),
     ]);
 })->name('well-known.passkeys');

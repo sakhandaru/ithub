@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Link } from '@inertiajs/svelte';
+    import { Link, router } from '@inertiajs/svelte';
     import { onMount } from 'svelte';
     import BriefcaseBusiness from 'carbon-icons-svelte/lib/Dashboard.svelte';
     import Bullhorn from 'carbon-icons-svelte/lib/Bullhorn.svelte';
@@ -13,7 +13,6 @@
     import BookOpen from 'carbon-icons-svelte/lib/Book.svelte';
     import Document from 'carbon-icons-svelte/lib/Document.svelte';
     import Plus from 'carbon-icons-svelte/lib/Add.svelte';
-    import Palette from 'carbon-icons-svelte/lib/PaintBrush.svelte';
     import Activity from 'carbon-icons-svelte/lib/Activity.svelte';
     import Flag from 'carbon-icons-svelte/lib/Flag.svelte';
     import Settings from 'carbon-icons-svelte/lib/Settings.svelte';
@@ -27,9 +26,7 @@
     import performanceRoutes from '@/routes/performance';
     import { myTasks as globalMyTasks } from '@/routes';
     import { dashboard as unitDashboard } from '@/routes/units';
-    import { edit as editAppearance } from '@/routes/appearance';
     import { edit as editProfile } from '@/routes/profile';
-    import { edit as editSecurity } from '@/routes/security';
     import UnitSettingsController from '@/actions/App/Http/Controllers/UnitSettingsController';
     import WorkspaceSettingsController from '@/actions/App/Http/Controllers/WorkspaceSettingsController';
     import AdminManagementController from '@/actions/App/Http/Controllers/AdminManagementController';
@@ -47,6 +44,7 @@
     import { toUrl } from '@/lib/utils';
     import CommandPalette from '@/components/CommandPalette.svelte';
     import SidebarQuickActions from '@/components/SidebarQuickActions.svelte';
+    import TaskProjectPicker from '@/components/TaskProjectPicker.svelte';
 
     let {
         children,
@@ -60,6 +58,7 @@
     const unitContext = $derived(page.props.unitContext);
     const projectContext = $derived(page.props.projectContext);
     let expandedProjectId = $state<string | null>(null);
+    let taskPickerOpen = $state(false);
     let projectAccordionInitialized = $state(false);
     const storedSidebarWidth = typeof window !== 'undefined' ? Number(window.localStorage.getItem('ithub-sidebar-width')) : NaN;
     const initialSidebarWidth = Number.isFinite(storedSidebarWidth) ? Math.max(64, storedSidebarWidth) : 304;
@@ -111,6 +110,17 @@
         }
 
         sidebarReady = true;
+
+        const handleTaskShortcut = (event: KeyboardEvent): void => {
+            if (!(event.metaKey || event.ctrlKey) || !event.altKey || !event.shiftKey || event.repeat || event.isComposing || event.getModifierState('AltGraph') || event.key.toLowerCase() !== 't') return;
+            if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+            if (document.querySelector('[role="dialog"]')) return;
+
+            event.preventDefault();
+            openCreateTask();
+        };
+        window.addEventListener('keydown', handleTaskShortcut);
+        return () => window.removeEventListener('keydown', handleTaskShortcut);
     });
 
     function startResize(event: PointerEvent): void {
@@ -148,6 +158,16 @@
         if ($isMobile) {
             setOpenMobile(false);
         }
+    }
+
+    function openCreateTask(): void {
+        if (projectContext.active && projectContext.available.some((project) => project.id === projectContext.active?.id && project.can_create_task)) {
+            router.visit(toUrl(TaskController.index({ workspace: projectContext.active.workspace_id, project: projectContext.active.id }, { query: { create: '1' } })), { preserveState: false });
+            closeMobileNavigation();
+            return;
+        }
+
+        taskPickerOpen = true;
     }
 
     function toggleProject(projectId: string): void {
@@ -219,7 +239,7 @@
 
             {#if $sidebarState === 'collapsed' && !isSettings}
                 <div class="w-full border-t border-sidebar-border/70 pt-2">
-                    <SidebarQuickActions compact onNavigate={closeMobileNavigation} />
+                    <SidebarQuickActions compact onNavigate={closeMobileNavigation} onCreateTask={openCreateTask} />
                 </div>
             {/if}
 
@@ -259,57 +279,20 @@
                         {:else}
                             <Link
                             href={toUrl(editProfile())}
-                            class="flex min-h-9 items-center gap-2.5 rounded-md px-2 text-sm hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring {url.isCurrentUrl(
-                                editProfile(),
-                                url.currentUrl,
-                            )
+                            class="flex min-h-9 items-center gap-2.5 rounded-md px-2 text-sm hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring {url.currentUrl.startsWith('/settings/')
                                 ? 'bg-sidebar-accent font-medium'
                                 : 'text-muted-foreground'}"
-                            aria-current={url.isCurrentUrl(editProfile(), url.currentUrl)
-                                ? 'page'
-                                : undefined}
+                            aria-current={url.currentUrl.startsWith('/settings/') ? 'page' : undefined}
                             onclick={closeMobileNavigation}
                         >
                             <UserRound class="size-4" aria-hidden="true" />
-                            Profil
-                            </Link>
-                            <Link
-                            href={toUrl(editSecurity())}
-                            class="flex min-h-9 items-center gap-2.5 rounded-md px-2 text-sm hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring {url.isCurrentUrl(
-                                editSecurity(),
-                                url.currentUrl,
-                            )
-                                ? 'bg-sidebar-accent font-medium'
-                                : 'text-muted-foreground'}"
-                            aria-current={url.isCurrentUrl(editSecurity(), url.currentUrl)
-                                ? 'page'
-                                : undefined}
-                            onclick={closeMobileNavigation}
-                        >
-                            <ShieldCheck class="size-4" aria-hidden="true" />
-                            Keamanan
-                            </Link>
-                            <Link
-                            href={toUrl(editAppearance())}
-                            class="flex min-h-9 items-center gap-2.5 rounded-md px-2 text-sm hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring {url.isCurrentUrl(
-                                editAppearance(),
-                                url.currentUrl,
-                            )
-                                ? 'bg-sidebar-accent font-medium'
-                                : 'text-muted-foreground'}"
-                            aria-current={url.isCurrentUrl(editAppearance(), url.currentUrl)
-                                ? 'page'
-                                : undefined}
-                            onclick={closeMobileNavigation}
-                        >
-                            <Palette class="size-4" aria-hidden="true" />
-                            Tampilan
+                            Profil & Keamanan
                             </Link>
                         {/if}
                     </nav>
                 {:else}
                     <div class="mb-1 px-0.5">
-                        <SidebarQuickActions onNavigate={closeMobileNavigation} />
+                        <SidebarQuickActions onNavigate={closeMobileNavigation} onCreateTask={openCreateTask} />
                     </div>
                     <nav class="ithub-sidebar-nav grid gap-2" aria-label="Navigasi Pekerjaan">
                         <section class="grid gap-0.5" aria-label="Pekerjaan">
@@ -320,6 +303,10 @@
                             <Link href={toUrl(globalMyTasks())} class="flex min-h-9 items-center gap-2.5 rounded-md px-2 text-sm hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring {isGlobalMyTasksActive ? 'bg-sidebar-accent font-medium' : 'text-muted-foreground'}" aria-current={isGlobalMyTasksActive ? 'page' : undefined} onclick={closeMobileNavigation}>
                                 <UserRound class="size-4" aria-hidden="true" />
                                 Tugas saya
+                            </Link>
+                            <Link href="/meetings" class="flex min-h-9 items-center gap-2.5 rounded-md px-2 text-sm hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring {url.currentUrl.startsWith('/meetings') ? 'bg-sidebar-accent font-medium' : 'text-muted-foreground'}" aria-current={url.currentUrl.startsWith('/meetings') ? 'page' : undefined} onclick={closeMobileNavigation}>
+                                <ClipboardList class="size-4" aria-hidden="true" />
+                                Meeting &amp; Notulen
                             </Link>
                             {#if canManageTeam}
                                 <Link href={toUrl(performanceRoutes.team())} class="flex min-h-9 items-center gap-2.5 rounded-md px-2 text-sm hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring {isPerformanceTeamActive ? 'bg-sidebar-accent font-medium' : 'text-muted-foreground'}" aria-current={isPerformanceTeamActive ? 'page' : undefined} onclick={closeMobileNavigation}>
@@ -428,3 +415,4 @@
             </div>
         </div>
 </div>
+<TaskProjectPicker bind:open={taskPickerOpen} onNavigate={closeMobileNavigation} />

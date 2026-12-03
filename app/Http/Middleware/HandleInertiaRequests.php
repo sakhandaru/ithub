@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Enums\WorkspaceRole;
 use App\Models\Project;
+use App\Models\Task;
 use App\Models\Unit;
 use App\Models\UnitLead;
 use App\Models\User;
@@ -149,7 +150,7 @@ class HandleInertiaRequests extends Middleware
         ];
     }
 
-    /** @return array{active: array{id: string, workspace_id: string, name: string, icon: string, identifier: string, archived: bool}|null, available: list<array{id: string, workspace_id: string, name: string, icon: string, identifier: string}>} */
+    /** @return array{active: array{id: string, workspace_id: string, name: string, icon: string, identifier: string, archived: bool}|null, available: list<array{id: string, workspace_id: string, name: string, icon: string, identifier: string, can_create_task: bool}>} */
     private function projectContext(mixed $project, ?User $user): array
     {
         if (! $user) {
@@ -171,6 +172,7 @@ class HandleInertiaRequests extends Middleware
                     'name' => $availableProject->name,
                     'icon' => $availableProject->icon,
                     'identifier' => $availableProject->identifier,
+                    'can_create_task' => $user->can('create', [Task::class, $availableProject]),
                 ])
                 ->values()
                 ->all()
@@ -186,6 +188,7 @@ class HandleInertiaRequests extends Middleware
             'name' => $project->name,
             'icon' => $project->icon,
             'identifier' => $project->identifier,
+            'can_create_task' => $user->can('create', [Task::class, $project]),
         ];
 
         if (! collect($available)->contains('id', $currentProject['id'])) {

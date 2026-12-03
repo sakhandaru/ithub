@@ -21,6 +21,7 @@
     import PageHeader from '@/components/PageHeader.svelte';
     import PersonChip from '@/components/PersonChip.svelte';
     import PersonSelect from '@/components/PersonSelect.svelte';
+    import SettingsTabs from '@/components/SettingsTabs.svelte';
     import { Button } from '@/components/ui/button';
     import { Input } from '@/components/ui/input';
     import UnitController from '@/actions/App/Http/Controllers/UnitController';
@@ -48,6 +49,13 @@
     type Lead = { id: string; user: Person | null };
 
     let { unit, members, leads = [], availableMembers = [], canManage }: { unit: Unit; members: Member[]; leads?: Lead[]; availableMembers?: Person[]; canManage: boolean } = $props();
+    let activeTab = $state<'general' | 'members' | 'leads' | 'danger'>('general');
+    const settingsTabs = $derived([
+        { id: 'general', label: 'Umum' },
+        { id: 'members', label: `Anggota · ${members.length}` },
+        { id: 'leads', label: `Unit Lead · ${leads.length}` },
+        ...(canManage ? [{ id: 'danger', label: 'Danger Zone' }] : []),
+    ]);
 
     const availableLeadMembers = $derived(members.filter((member) => !leads.some((lead) => lead.user?.id === member.user.id)).map((member) => member.user));
     const memberTableFeatures = tableFeatures({});
@@ -79,23 +87,21 @@
 <div class="mx-auto flex min-w-0 w-full max-w-7xl flex-col gap-6 px-4 py-5 sm:px-6 lg:gap-8 lg:px-8">
     <PageHeader breadcrumbs={[{ label: unit.name, href: toUrl(unitDashboard(unit.id)) }, { label: 'Setelan Unit' }]}>
         {#snippet actions()}
-            <Button variant="outline" class="h-8 shrink-0 px-3 text-xs" asChild>
+            <Button variant="outline" class="h-7 shrink-0 gap-1.5 border-border/80 bg-background px-2.5 text-xs text-muted-foreground" asChild>
                 {#snippet children(props)}<a href={toUrl(unitDashboard(unit.id))} {...props}>Lihat Unit</a>{/snippet}
             </Button>
         {/snippet}
     </PageHeader>
 
-    <main class="min-w-0 space-y-0">
-            <section id="identitas" class="scroll-mt-5 border-b border-border/70 py-7 first:pt-0" aria-labelledby="identitas-title">
-                <div class="flex flex-col gap-1">
-                    <h2 id="identitas-title" class="text-base font-semibold">Umum</h2>
-                    <p class="text-sm text-muted-foreground">Identitas, tampilan, dan default pekerjaan untuk Unit ini.</p>
-                </div>
+    <main class="min-w-0">
+        <SettingsTabs tabs={settingsTabs} bind:value={activeTab} idPrefix="unit" label="Pengaturan Unit" />
 
+        <div id="unit-panel-general" role="tabpanel" aria-labelledby="unit-tab-general" tabindex="0" class:hidden={activeTab !== 'general'} class="outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <section id="identitas" class="max-w-4xl scroll-mt-5 py-2">
                 {#if canManage}
-                    <Form {...UnitController.update.form({ workspace: unit.workspace_id, unit: unit.id })} class="grid gap-5">
+                    <Form {...UnitController.update.form({ workspace: unit.workspace_id, unit: unit.id })} class="grid gap-4">
                         {#snippet children({ errors, processing, wasSuccessful })}
-                            <div class="grid gap-4">
+                            <div>
                                 <div class="grid gap-1.5">
                                     <Label for="unit-name">Nama Unit</Label>
                                     <Input id="unit-name" name="name" value={unit.name} required maxlength={80} class="h-9" />
@@ -107,10 +113,10 @@
                                 <textarea id="unit-description" name="description" rows={3} maxlength={500} class="rounded-md border border-input bg-background px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring" placeholder="Jelaskan fokus atau ruang kerja Unit ini.">{unit.description ?? ''}</textarea>
                                 <InputError message={errors.description} />
                             </div>
-                            <div class="border-t border-border/70 pt-5">
+                            <div class="border-t border-border/70 pt-4">
                                 <h3 class="text-sm font-semibold">Default Unit</h3>
                                 <p class="mt-1 text-xs text-muted-foreground">Nilai ini digunakan sebagai pilihan awal saat membuat pekerjaan baru.</p>
-                                <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                                <div class="mt-3 grid gap-4 sm:grid-cols-2">
                                     <div class="grid gap-1.5">
                                         <Label for="default-assignee">PIC default</Label>
                                         <PersonSelect id="default-assignee" members={members.map((member) => member.user)} name="default_assignee_id" value={unit.default_assignee_id ? String(unit.default_assignee_id) : ''} emptyOption={{ value: '', label: 'Tidak ada PIC' }} placeholder="Pilih PIC" />
@@ -133,30 +139,24 @@
                                     </div>
                                 </div>
                             </div>
-                            <div class="flex items-center justify-end gap-3 border-t border-border/70 pt-4">
+                            <div class="flex items-center justify-end gap-3">
                                 {#if wasSuccessful}<span class="text-xs text-muted-foreground">Tersimpan</span>{/if}
                                 <Button type="submit" class="h-9 px-3 text-xs" disabled={processing}>{processing ? 'Menyimpan...' : 'Simpan perubahan'}</Button>
                             </div>
                         {/snippet}
                     </Form>
                 {:else}
-                    <div class="mt-5 flex items-center justify-between gap-4 rounded-md bg-muted/40 px-3 py-2.5">
+                    <div class="flex items-center justify-between gap-4 rounded-md bg-muted/40 px-3 py-2.5">
                         <span class="text-sm">{unit.name}</span>
                         <span class="text-xs text-muted-foreground">Hanya lihat</span>
                     </div>
                 {/if}
             </section>
+        </div>
 
-            <section id="anggota" class="scroll-mt-5 border-b border-border/70 py-7" aria-labelledby="anggota-title">
-                <div class="flex items-start justify-between gap-4">
-                    <div>
-                        <h2 id="anggota-title" class="text-sm font-semibold">Anggota</h2>
-                        <p class="mt-1 text-sm text-muted-foreground">Orang yang dapat bekerja dalam konteks Unit ini.</p>
-                    </div>
-                    <span class="shrink-0 text-sm tabular-nums text-muted-foreground">{members.length}</span>
-                </div>
-
-                <div class="mt-5">
+        <div id="unit-panel-members" role="tabpanel" aria-labelledby="unit-tab-members" tabindex="0" class:hidden={activeTab !== 'members'} class="outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <section id="anggota" class="scroll-mt-5 py-2">
+                <div>
                     {#if canManage && availableMembers.length > 0}
                         <Form {...UnitMemberController.store.form({ workspace: unit.workspace_id, unit: unit.id })} class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end">
                             {#snippet children({ errors, processing })}
@@ -210,18 +210,12 @@
                     </DataTable>
                 </div>
             </section>
+        </div>
 
-            <section id="lead" class="scroll-mt-5 border-b border-border/70 py-7" aria-labelledby="lead-title">
-                <div class="flex items-start justify-between gap-4">
-                    <div>
-                        <h2 id="lead-title" class="text-sm font-semibold">Unit Lead</h2>
-                        <p class="mt-1 text-sm text-muted-foreground">Orang yang membantu membaca workload dan mengoordinasikan dukungan.</p>
-                    </div>
-                    <span class="shrink-0 text-sm tabular-nums text-muted-foreground">{leads.length}</span>
-                </div>
-
+        <div id="unit-panel-leads" role="tabpanel" aria-labelledby="unit-tab-leads" tabindex="0" class:hidden={activeTab !== 'leads'} class="outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <section id="lead" class="max-w-4xl scroll-mt-5 py-2">
                 {#if canManage && availableLeadMembers.length > 0}
-                    <Form {...UnitLeadController.store.form({ workspace: unit.workspace_id, unit: unit.id })} class="mt-5 flex flex-col gap-2 sm:flex-row sm:items-end">
+                    <Form {...UnitLeadController.store.form({ workspace: unit.workspace_id, unit: unit.id })} class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end">
                         <div class="min-w-0 flex-1">
                             <label for="unit-lead" class="mb-1.5 block text-xs font-medium">Tambahkan Unit Lead</label>
                             <PersonSelect id="unit-lead" members={availableLeadMembers} name="user_id" emptyOption={{ value: '', label: 'Pilih anggota' }} placeholder="Pilih anggota" class="h-9 text-sm" />
@@ -231,34 +225,36 @@
                 {/if}
 
                 {#if leads.length > 0}
-                    <div class="mt-5 divide-y divide-border/70 border-y border-border/70">
+                    <div class="flex flex-col gap-3">
                         {#each leads as lead (lead.id)}
-                            <div class="flex min-w-0 items-center justify-between gap-4 px-3 py-2.5">
-                                <div class="min-w-0">
+                            <article class="flex min-w-0 flex-col gap-2 rounded-lg border border-border/70 bg-card px-4 py-3 transition-colors hover:bg-muted/25 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                                <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-4">
                                     <PersonChip user={lead.user} size="size-5" />
-                                    {#if lead.user}<p class="mt-1 truncate text-xs text-muted-foreground">{lead.user.email}</p>{/if}
+                                    {#if lead.user}<span class="truncate text-xs text-muted-foreground">{lead.user.email}</span>{/if}
                                 </div>
                                 {#if canManage}
                                     <Form {...UnitLeadController.destroy.form({ workspace: unit.workspace_id, unit: unit.id, lead: lead.id })}>
-                                        <Button type="submit" variant="ghost" size="sm" class="text-xs text-muted-foreground hover:text-destructive">Hapus</Button>
+                                        <Button type="submit" variant="ghost" size="sm" class="self-start text-xs text-muted-foreground hover:text-destructive sm:self-auto">Hapus</Button>
                                     </Form>
                                 {/if}
-                            </div>
+                            </article>
                         {/each}
                     </div>
                 {:else}
-                    <div class="mt-5 rounded-md border border-dashed border-border/70 px-4 py-8 text-center text-sm text-muted-foreground">Belum ada Unit Lead.</div>
+                    <div class="rounded-md border border-dashed border-border/70 px-4 py-8 text-center text-sm text-muted-foreground">Belum ada Unit Lead.</div>
                 {/if}
             </section>
+        </div>
 
-            {#if canManage}
-                <section id="danger-zone" class="scroll-mt-5 border-b border-destructive/30 py-7" aria-labelledby="danger-zone-title">
-                    <h2 id="danger-zone-title" class="text-sm font-semibold text-destructive">Danger Zone</h2>
-                    <p class="mt-1 text-sm text-muted-foreground">Arsipkan Unit jika sudah tidak digunakan. Data dan Project tidak dihapus.</p>
-                    <Form {...UnitController.archive.form({ workspace: unit.workspace_id, unit: unit.id })} class="mt-4">
+        {#if canManage}
+        <div id="unit-panel-danger" role="tabpanel" aria-labelledby="unit-tab-danger" tabindex="0" class:hidden={activeTab !== 'danger'} class="outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <section id="danger-zone" class="max-w-4xl scroll-mt-5 py-2">
+                    <p class="text-sm text-muted-foreground">Arsipkan Unit jika sudah tidak digunakan. Data dan Project tidak dihapus.</p>
+                    <Form {...UnitController.archive.form({ workspace: unit.workspace_id, unit: unit.id })} class="mt-3">
                         <Button type="submit" variant="outline" class="border-destructive/40 text-destructive hover:bg-destructive/10" onclick={(event) => { if (!confirmArchive()) event.preventDefault(); }}>Arsipkan Unit</Button>
                     </Form>
                 </section>
-            {/if}
+        </div>
+        {/if}
     </main>
 </div>

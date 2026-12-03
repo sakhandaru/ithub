@@ -4,20 +4,26 @@ namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
 use App\Models\Workspace;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class WorkspaceActivityController extends Controller
 {
-    public function __invoke(Workspace $workspace): Response
+    public function __invoke(Request $request, Workspace $workspace): Response
     {
         Gate::authorize('view', $workspace);
+        $perPage = $request->integer('per_page', 10);
+        if (! in_array($perPage, [10, 25, 50], true)) {
+            $perPage = 10;
+        }
+
         $activityPage = ActivityLog::query()
             ->whereBelongsTo($workspace)
             ->with(['actor:id,name', 'subject'])
             ->latest('created_at')
-            ->paginate(50)
+            ->paginate($perPage)
             ->withQueryString();
 
         return Inertia::render('workspace/Activity', [
@@ -39,6 +45,7 @@ class WorkspaceActivityController extends Controller
                 'to' => $activityPage->lastItem(),
                 'previous_url' => $activityPage->previousPageUrl(),
                 'next_url' => $activityPage->nextPageUrl(),
+                'per_page' => $activityPage->perPage(),
             ],
         ]);
     }

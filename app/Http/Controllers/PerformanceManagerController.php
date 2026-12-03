@@ -57,7 +57,22 @@ class PerformanceManagerController extends Controller
             ? User::query()->where('id', '!=', $actor->id)->where('is_active', true)->pluck('id')
             : ManagerRelationship::query()->where('manager_id', $actor->id)->whereDate('starts_at', '<=', $today->toDateString())->where(fn ($query) => $query->whereNull('ends_at')->orWhereDate('ends_at', '>=', $today->toDateString()))->pluck('user_id');
         $members = User::query()->whereIn('id', $directReportIds)->orderBy('name')->get(['id', 'name', 'email']);
-        $tasks = Task::query()->whereIn('assignee_id', $directReportIds)->visibleTo($actor)->with(['project:id,workspace_id,name,identifier', 'blockers', 'dailyPlanItems.dailyPlan'])->get()->groupBy('assignee_id');
+        $tasks = Task::query()
+            ->whereIn('assignee_id', $directReportIds)
+            ->where(fn ($query) => $query->whereNull('start_date')->orWhere('start_date', '<=', $periodEndDate))
+            ->where(fn ($query) => $query->whereNull('due_date')->orWhere('due_date', '>=', $periodStartDate))
+            ->visibleTo($actor)
+            ->select(['id', 'assignee_id', 'project_id', 'identifier', 'title', 'status', 'start_date', 'due_date', 'effort'])
+            ->with([
+                'project:id,workspace_id,name,identifier',
+                'blockers' => fn ($query) => $query->where('status', 'active'),
+                'dailyPlanItems' => fn ($query) => $query
+                    ->where('state', '!=', 'removed')
+                    ->whereHas('dailyPlan', fn ($planQuery) => $planQuery->whereBetween('plan_date', [$periodStartDate, $periodEndDate])),
+                'dailyPlanItems.dailyPlan' => fn ($query) => $query->whereBetween('plan_date', [$periodStartDate, $periodEndDate]),
+            ])
+            ->get()
+            ->groupBy('assignee_id');
         $capacities = CapacityProfile::query()->whereIn('user_id', $directReportIds)->whereBetween('week_start', [$capacityStart, $capacityEnd])->get()->groupBy('user_id');
 
         return Inertia::render('PerformanceManager', [
@@ -65,7 +80,7 @@ class PerformanceManagerController extends Controller
             'periodStart' => $periodStartDate,
             'periodEnd' => $periodEndDate,
             'members' => $members->map(function ($member) use ($tasks, $capacities, $periodStart, $periodEnd): array {
-                $memberTasks = $tasks->get($member->id, collect())->filter(fn (Task $task): bool => ($task->start_date === null || $task->start_date->lte($periodEnd)) && ($task->due_date === null || $task->due_date->gte($periodStart)))->values();
+                $memberTasks = $tasks->get($member->id, collect());
                 $activeTasks = $memberTasks->reject(fn ($task): bool => in_array($task->status->value, ['done', 'canceled'], true));
                 $plannedItems = $memberTasks
                     ->flatMap->dailyPlanItems

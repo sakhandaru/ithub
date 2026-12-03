@@ -70,3 +70,19 @@ test('task transitions enforce workflow reasons and completion evidence', functi
     expect($done->isCompleted())->toBeTrue()
         ->and($done->completed_at)->not->toBeNull();
 });
+
+test('task can move directly from in progress to done without review', function (): void {
+    $owner = User::factory()->create();
+    [, $project] = createTaskProject($owner);
+    $task = app(CreateTask::class)->handle($owner, $project, ['title' => 'Selesaikan perubahan']);
+
+    app(TransitionTask::class)->handle($owner, $task, TaskStatus::InProgress);
+
+    expect(fn () => app(TransitionTask::class)->handle($owner, $task->fresh(), TaskStatus::Done))
+        ->toThrow(ValidationException::class);
+
+    $done = app(TransitionTask::class)->handle($owner, $task->fresh(), TaskStatus::Done, null, 'Sudah diverifikasi');
+
+    expect($done->status)->toBe(TaskStatus::Done)
+        ->and($done->completed_at)->not->toBeNull();
+});

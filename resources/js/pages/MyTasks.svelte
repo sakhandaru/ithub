@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-    import { Form, Link } from '@inertiajs/svelte';
+    import { Form, Link, router } from '@inertiajs/svelte';
     import { createTable, tableFeatures } from '@tanstack/svelte-table';
     import type { ColumnDef } from '@tanstack/svelte-table';
     import CalendarDays from 'carbon-icons-svelte/lib/Calendar.svelte';
@@ -19,6 +19,9 @@
     import PageBreadcrumb from '@/components/PageBreadcrumb.svelte';
     import TaskController from '@/actions/App/Http/Controllers/TaskController';
     import DailyPlanController from '@/actions/App/Http/Controllers/DailyPlanController';
+    import TaskTransitionController from '@/actions/App/Http/Controllers/TaskTransitionController';
+    import Checkmark from 'carbon-icons-svelte/lib/Checkmark.svelte';
+    import { toast } from 'svelte-sonner';
     import { myTasks as globalMyTasks } from '@/routes';
     import { toUrl } from '@/lib/utils';
     import { globalHeaderLabels, myTasksBreadcrumbs } from '@/lib/page-header';
@@ -30,7 +33,7 @@
     type Views = Record<string, number>;
     type Pagination = { current_page: number; last_page: number; total: number; from: number | null; to: number | null; previous_url: string | null; next_url: string | null };
 
-    let { scope, view = 'all', unit, units, tasks, stats, views = {}, pagination }: { scope: Scope; view?: string; unit: Unit | null; units: Unit[]; tasks: Task[]; stats: Stats; views?: Views; pagination: Pagination } = $props();
+    let { scope, view = 'all', unit, units, tasks, stats, views = {}, pagination, allowedTransitions = {} }: { scope: Scope; view?: string; unit: Unit | null; units: Unit[]; tasks: Task[]; stats: Stats; views?: Views; pagination: Pagination; allowedTransitions?: Record<string, string[]> } = $props();
 
     const taskUrl = (task: Task): string => toUrl(TaskController.show({ workspace: task.workspace_id, project: task.project_id, task: task.id }));
     const scopeUrl = (nextScope: Scope, nextUnitId?: string): string => nextScope === 'global'
@@ -38,6 +41,24 @@
         : toUrl(globalMyTasks({ query: { unit: nextUnitId ?? unit?.id ?? '', view } }));
     const viewUrl = (nextView: string): string => toUrl(globalMyTasks({ query: { unit: unit?.id ?? '', view: nextView } }));
     const viewLabels: Record<string, string> = { all: 'Semua', today: 'Hari ini', week: 'Minggu ini', unscheduled: 'Belum dijadwalkan', waiting: 'Menunggu', blocked: 'Blocked', overdue: 'Terlambat', completed: 'Selesai' };
+    const transitionLabels: Record<string, string> = { in_progress: 'In Progress', review: 'Review', done: 'Done', blocked: 'Blocked', canceled: 'Canceled' };
+    const nextTransition: Record<string, string | null> = { backlog: 'in_progress', in_progress: 'done', review: 'done', done: null, blocked: null, canceled: null };
+    const nextAllowedTransition = (task: Task): string | null => {
+        const target = nextTransition[task.status];
+
+        return target && (allowedTransitions[task.id] ?? []).includes(target) ? target : null;
+    };
+    function transitionTask(task: Task, target: string): void {
+        let reason = '';
+        if (['blocked', 'canceled'].includes(target) || (task.status === 'done' && target === 'in_progress')) {
+            reason = window.prompt('Masukkan alasan perubahan status:')?.trim() ?? '';
+            if (!reason) return;
+        }
+        router.post(toUrl(TaskTransitionController.url({ workspace: task.workspace_id, project: task.project_id, task: task.id })), { status: target, reason }, {
+            preserveScroll: true,
+            onError: () => toast.error(`Status ${task.identifier} gagal diperbarui.`),
+        });
+    }
     const statusOrder = ['backlog', 'in_progress', 'review', 'done', 'blocked', 'canceled'];
     const statusLabels: Record<string, string> = { backlog: 'Backlog', in_progress: 'In Progress', review: 'Review', done: 'Done', blocked: 'Blocked', canceled: 'Canceled' };
     const statusGroupClasses: Record<string, string> = {
@@ -63,7 +84,7 @@
         { accessorKey: 'project_name', id: 'project', header: 'Project' },
         { accessorKey: 'priority_label', header: 'Priority' },
         { accessorKey: 'due_date', header: 'Deadline' },
-        { accessorKey: 'id', id: 'action', header: '' },
+        { accessorKey: 'id', id: 'action', header: 'Aksi' },
     ];
     const taskHeaderIcons = {
         identifier: Hashtag,
@@ -84,8 +105,7 @@
 <div class="flex min-w-0 flex-col gap-5 px-4 py-5 sm:px-6 lg:px-8">
     <PageHeader>
         {#snippet leading()}
-            {@const scopeName = scope === 'unit' ? unit?.name ?? globalHeaderLabels.unit : globalHeaderLabels.allUnits}
-            <PageBreadcrumb items={myTasksBreadcrumbs(scopeName, stats.total, scope === 'unit' ? unit?.id : undefined)} showSidebarTrigger />
+            <PageBreadcrumb items={myTasksBreadcrumbs(stats.total)} showSidebarTrigger />
         {/snippet}
     </PageHeader>
 
@@ -118,7 +138,7 @@
                 <td class="w-48 px-3 py-2.5 text-xs text-muted-foreground"><span class="block max-w-44 truncate">{task.project_name}</span></td>
                 <td class="w-36 px-3 py-2.5">{#if task.priority_label}<span class={`inline-flex min-h-7 items-center gap-1 rounded-md px-2 text-xs font-medium ${priorityTone(task.priority_label)}`}><CircleAlert class="size-3.5" aria-hidden="true" />{task.priority_label}</span>{:else}<span class="text-xs text-muted-foreground">Belum diatur</span>{/if}</td>
                 <td class="w-40 px-3 py-2.5 text-xs text-muted-foreground">{task.due_date ?? 'Tanpa deadline'}</td>
-                <td class="w-32 px-3 py-2.5 text-right">{#if !task.planned_today && task.status !== 'done'}<Form {...DailyPlanController.store.form()} class="inline-flex"><input type="hidden" name="plan_date" value={new Date().toISOString().slice(0, 10)} /><input type="hidden" name="task_id" value={task.id} /><input type="hidden" name="category" value="focus" /><button type="submit" class="inline-flex min-h-8 items-center rounded-md border border-border/80 px-2.5 text-xs font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Rencanakan</button></Form>{/if}</td>
+                <td class="w-40 px-3 py-2.5 text-right">{#if nextAllowedTransition(task)}<button type="button" class="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-border/80 px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onclick={() => transitionTask(task, nextAllowedTransition(task)!)}><Checkmark class="size-3.5" aria-hidden="true" />Tandai {transitionLabels[nextAllowedTransition(task)!]}</button>{/if}</td>
             </tr>
         {/snippet}
         {#snippet empty()}

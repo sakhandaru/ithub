@@ -14,6 +14,7 @@ use App\Http\Controllers\CapacityProfileController;
 use App\Http\Controllers\CommentController;
 use App\Http\Controllers\DailyPlanController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\MeetingController;
 use App\Http\Controllers\MemberPerformanceController;
 use App\Http\Controllers\MilestoneController;
 use App\Http\Controllers\ModuleController;
@@ -57,6 +58,11 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware(array_merge(['auth'], config('fortify.email_verification') ? ['verified'] : []))->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
+    Route::get('meetings', [MeetingController::class, 'index'])->name('meetings.index');
+    Route::get('meetings/create', [MeetingController::class, 'create'])->name('meetings.create');
+    Route::post('meetings', [MeetingController::class, 'store'])->name('meetings.store');
+    Route::get('meetings/{meeting}', [MeetingController::class, 'show'])->name('meetings.show');
+    Route::put('meetings/{meeting}', [MeetingController::class, 'update'])->name('meetings.update');
     Route::get('units/{unit}/dashboard', [DashboardController::class, 'unit'])->name('units.dashboard');
     Route::get('units/{unit}/my-tasks', [MyTaskController::class, 'unit'])->name('units.my-tasks');
     Route::get('search', SearchController::class)->name('search');
@@ -76,6 +82,7 @@ Route::middleware(array_merge(['auth'], config('fortify.email_verification') ? [
     Route::get('units/{unit}/settings', UnitSettingsController::class)->name('units.settings');
     Route::get('admin/{section?}', AdminManagementController::class)->name('admin.management');
     Route::post('admin/users', [AdminUserController::class, 'store'])->name('admin.users.store');
+    Route::delete('admin/users/{user}', [AdminUserController::class, 'destroy'])->name('admin.users.destroy');
     Route::patch('admin/users/{user}/profile', AdminUserProfileController::class)->name('admin.users.profile.update');
     Route::patch('admin/users/{user}/manager', [AdminManagerRelationshipController::class, 'update'])->name('admin.users.manager.update');
     Route::patch('admin/users/{user}/capacity', [CapacityProfileController::class, 'update'])->name('admin.users.capacity.update');

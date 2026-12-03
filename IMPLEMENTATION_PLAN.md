@@ -38,7 +38,7 @@ Persentase adalah ukuran kematangan kemampuan produk, bukan jumlah file, migrati
 
 ## 2. Kondisi saat ini
 
-Status saat ini: **MVP Core dan MVP Follow-up selesai 100%; siap untuk pilot penggunaan nyata**.
+Status sebelum penambahan Meeting: **MVP Core dan MVP Follow-up selesai 100%; siap untuk pilot penggunaan nyata**. Meeting dan notulen baru masuk scope MVP Follow-up dan belum diimplementasikan.
 
 Yang sudah tersedia:
 
@@ -50,7 +50,7 @@ Yang sudah tersedia:
 - authorization backend, Activity Log, Audit Log, dan test permission;
 - audit UX P1–P3 untuk dialog, sheet, navigasi, timestamp, dan Saved View lokal.
 
-Tidak ada item MVP Follow-up yang tertunda. Saved View lokal tetap dipertahankan hanya sebagai sumber migrasi yang dipicu user; penyimpanan aktif sudah memakai backend.
+Saved View lokal tetap dipertahankan hanya sebagai sumber migrasi yang dipicu user; penyimpanan aktif sudah memakai backend. Fitur Meeting dan notulen menjadi item MVP Follow-up baru.
 
 ## 3. Aturan eksekusi setiap fase
 
@@ -86,9 +86,12 @@ Satu fase belum selesai jika hanya frontend atau backend yang tersedia. Fase dia
 | 11 | Fondasi Saved View backend | 99% |
 | 12 | CRUD Saved View dan permission | 99% |
 | 13 | Sinkronisasi UI Saved View dan migrasi lokal | 99% |
-| 14 | Validasi akhir MVP Follow-up dan pilot | 100% |
+| 14 | Validasi akhir MVP Follow-up dan pilot awal | 100% sebelum Meeting |
+| 15 | Meeting dan notulen | belum dimulai |
 
 MVP Core selesai pada akhir Fase 7. MVP Follow-up yang tersisa selesai pada akhir Fase 14.
+
+Penambahan Meeting memperluas MVP Follow-up setelah Fase 14. Klaim 100% dan kesiapan pilot penuh ditangguhkan sampai Fase 15 selesai dan tervalidasi.
 
 ## 5. Fase 0: Baseline dan application shell
 

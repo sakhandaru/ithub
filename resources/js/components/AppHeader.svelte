@@ -226,12 +226,13 @@
                                                 src={auth.user.avatar}
                                                 alt={auth.user.name}
                                             />
+                                        {:else}
+                                            <AvatarFallback
+                                                class="rounded-full bg-neutral-200 text-sm font-semibold text-black dark:bg-neutral-700 dark:text-white"
+                                            >
+                                                {getInitials(auth.user?.name ?? '')}
+                                            </AvatarFallback>
                                         {/if}
-                                        <AvatarFallback
-                                            class="rounded-full bg-neutral-200 text-sm font-semibold text-black dark:bg-neutral-700 dark:text-white"
-                                        >
-                                            {getInitials(auth.user?.name ?? '')}
-                                        </AvatarFallback>
                                     </Avatar>
                                 </Button>
                             {/snippet}

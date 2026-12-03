@@ -358,6 +358,18 @@ Ketentuan awal:
 - Saved View yang merujuk pada status, PIC, label, atau milestone yang sudah tidak tersedia tetap dapat dibuka dengan filter yang diabaikan dan feedback yang jelas;
 - kemampuan membagikan Saved View ke anggota Project menjadi keputusan lanjutan.
 
+### 12.5 Meeting dan notulen
+
+MVP Follow-up menyediakan pencatatan meeting agar agenda, pembahasan, keputusan, dan tindak lanjut terdokumentasi.
+
+- Meeting dapat berdiri sendiri, terkait satu Unit atau beberapa Unit, dan opsional terkait Project.
+- Meeting tanpa Unit hanya dapat dibaca pembuat dan peserta. Meeting dengan Unit dapat dibaca semua anggota Unit yang terlibat. Meeting terkait Project juga mengikuti akses Project.
+- Peserta meeting dapat mengedit catatan. Pembuat tetap dapat mengelola peserta dan konteks akses. Perubahan penting dicatat dalam Activity Log.
+- Catatan mencakup judul, waktu, penyelenggara, peserta, agenda, pembahasan, keputusan, action item, serta tautan atau lampiran bila diperlukan.
+- Action item dapat tetap menjadi catatan atau dikonversi menjadi Task; PIC dan deadline bersifat opsional sampai dikonversi.
+- Status meeting adalah Draft atau Selesai. Tidak ada persetujuan/konfirmasi peserta pada MVP.
+- Meeting tidak menyediakan penjadwalan, kalender, atau undangan eksternal pada MVP.
+
 ## 14. Notifikasi
 
 MVP menggunakan notifikasi in-app untuk:
@@ -448,6 +460,7 @@ Sebuah fitur MVP dianggap selesai jika:
 - Global Search dan filter lanjutan;
 - Saved View backend per user dan Project;
 - notifikasi in-app;
+- Meeting dan notulen dengan keputusan serta action item;
 - archive/restore yang lebih lengkap;
 - seluruh keadaan UI yang relevan pada setiap layar.
 

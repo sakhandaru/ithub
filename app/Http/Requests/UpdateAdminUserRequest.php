@@ -26,7 +26,7 @@ class UpdateAdminUserRequest extends FormRequest
     {
         $user = $this->route('user');
 
-        $emailRules = ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user instanceof User ? $user->id : null)];
+        $emailRules = ['nullable', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user instanceof User ? $user->id : null)];
 
         if ($user instanceof User && $user->google_id !== null) {
             $emailRules[] = Rule::in([$user->email]);

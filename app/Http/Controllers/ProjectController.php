@@ -99,14 +99,19 @@ class ProjectController extends Controller
         return to_route('workspaces.projects.dashboard', [$workspace, $project]);
     }
 
-    public function activity(Workspace $workspace, Project $project): Response
+    public function activity(Request $request, Workspace $workspace, Project $project): Response
     {
         Gate::authorize('view', $project);
         $project->load('unit');
+        $perPage = $request->integer('per_page', 10);
+        if (! in_array($perPage, [10, 25, 50], true)) {
+            $perPage = 10;
+        }
+
         $activityPage = $this->projectActivityQuery($workspace, $project)
             ->with(['actor:id,name', 'subject'])
             ->latest('created_at')
-            ->paginate(50)
+            ->paginate($perPage)
             ->withQueryString();
 
         return Inertia::render('projects/Activity', [
@@ -131,6 +136,7 @@ class ProjectController extends Controller
                 'to' => $activityPage->lastItem(),
                 'previous_url' => $activityPage->previousPageUrl(),
                 'next_url' => $activityPage->nextPageUrl(),
+                'per_page' => $activityPage->perPage(),
             ],
         ]);
     }

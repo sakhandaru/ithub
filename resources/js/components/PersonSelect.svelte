@@ -2,7 +2,7 @@
     import PersonChip from '@/components/PersonChip.svelte';
     import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select';
 
-    type Person = { id: number; name: string; email?: string; avatar?: string | null };
+    type Person = { id: number; name: string; email?: string | null; avatar?: string | null };
     type Option = { value: string; label: string };
 
     let {

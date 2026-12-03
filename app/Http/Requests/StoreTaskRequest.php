@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\ProjectRole;
+use App\Enums\TaskStatus;
 use App\Models\Project;
 use App\Models\Task;
 use Illuminate\Foundation\Http\FormRequest;
@@ -25,6 +26,7 @@ class StoreTaskRequest extends FormRequest
             'title' => ['required', 'string', 'max:200'],
             'description' => ['nullable', 'string', 'max:10000'],
             'expected_outcome' => ['nullable', 'string', 'max:10000'],
+            'status' => ['sometimes', Rule::enum(TaskStatus::class)],
             'priority' => ['nullable', 'string', Rule::in(['urgent', 'high', 'medium', 'low'])],
             'assignee_id' => ['nullable', 'integer', 'exists:users,id'],
             'requester_id' => ['nullable', 'integer', 'exists:users,id'],

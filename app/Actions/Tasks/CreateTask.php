@@ -20,8 +20,8 @@ final class CreateTask
         return DB::transaction(function () use ($creator, $project, $attributes): Task {
             $lockedProject = Project::query()->whereKey($project->getKey())->lockForUpdate()->firstOrFail();
             $lockedProject->loadMissing('unit');
-            $number = $lockedProject->next_task_number;
-            $lockedProject->increment('next_task_number');
+            $number = max($lockedProject->next_task_number, ($lockedProject->tasks()->max('number') ?? 0) + 1);
+            $lockedProject->update(['next_task_number' => $number + 1]);
 
             $task = $lockedProject->tasks()->create([
                 ...$attributes,
@@ -41,7 +41,7 @@ final class CreateTask
                 after: [
                     'identifier' => $task->identifier,
                     'title' => $task->title,
-                    'status' => TaskStatus::Backlog->value,
+                    'status' => $task->status->value,
                 ],
             );
             $this->recordActivity->handle($task, 'task.created', $creator, $lockedProject->workspace, 'Task dibuat.', ['identifier' => $task->identifier]);

@@ -30,9 +30,6 @@
     import SavedViewController from '@/actions/App/Http/Controllers/SavedViewController';
     import AppHead from '@/components/AppHead.svelte';
     import DataTable from '@/components/DataTable.svelte';
-    import Board from './Board.svelte';
-    import Calendar from './Calendar.svelte';
-    import Gantt from './Gantt.svelte';
     import TaskDetail from './Show.svelte';
     import ProjectContextNav from '@/components/ProjectContextNav.svelte';
     import PersonChip from '@/components/PersonChip.svelte';
@@ -98,7 +95,8 @@
     let compact = $state(false);
     let createTaskOpen = $state(false);
     let createAssigneeId = $state('none');
-    let createPriority = $state('none');
+    let createPriority = $state('medium');
+    let createStatus = $state('backlog');
     let grouping = $state<'none' | 'status' | 'assignee' | 'milestone'>('status');
     let savedViews = $state<SavedView[]>([]);
     let saveViewOpen = $state(false);
@@ -138,7 +136,11 @@
     }
 
     onMount(() => {
-        if (new URL(page.url, window.location.origin).searchParams.get('create') === '1') createTaskOpen = true;
+        const params = new URL(page.url, window.location.origin).searchParams;
+        if (params.get('create') === '1') {
+            createStatus = statuses.some((status) => status.value === params.get('status')) ? params.get('status')! : 'backlog';
+            createTaskOpen = true;
+        }
 
         try {
             const stored = localStorage.getItem(savedViewsKey);
@@ -325,6 +327,14 @@
     const visibleGrouping = $derived(view === 'board' && grouping === 'status' ? 'none' : grouping);
     const selectedCreateAssignee = $derived(filterMembers.find((member) => String(member.id) === createAssigneeId) ?? null);
     const selectedCreatePriority = $derived(priorities.find((priority) => priority.value === createPriority) ?? null);
+    const createStatusTone = (value: string): string => ({
+        backlog: 'text-slate-500 dark:text-slate-400',
+        in_progress: 'text-amber-600 dark:text-amber-400',
+        review: 'text-violet-600 dark:text-violet-400',
+        done: 'text-emerald-600 dark:text-emerald-400',
+        blocked: 'text-rose-600 dark:text-rose-400',
+        canceled: 'text-slate-500 dark:text-slate-400',
+    }[value] ?? 'text-muted-foreground');
 
     function createPriorityTone(value: string): string {
         return value === 'urgent' || value === 'high' ? 'text-rose-500' : value === 'medium' ? 'text-amber-500' : 'text-sky-500';
@@ -453,7 +463,7 @@
                 </DropdownMenu>
             {/if}
             {#if canCreate && !project.archived_at}
-                <Button type="button" variant="outline" class="h-7 shrink-0 gap-1.5 border-border/80 bg-background px-2.5 text-xs text-muted-foreground" onclick={() => { createTaskOpen = true; }}>
+                <Button type="button" variant="outline" class="h-7 shrink-0 gap-1.5 border-border/80 bg-background px-2.5 text-xs text-muted-foreground" onclick={() => { createStatus = 'backlog'; createTaskOpen = true; }}>
                     <Plus class="size-3.5" aria-hidden="true" />Tambah Task
                 </Button>
             {/if}
@@ -666,11 +676,29 @@
         </section>
     {/if}
     {:else if view === 'board'}
-        <Board {workspace} {project} {tasks} {statuses} {filters} {allowedTransitions} grouping={grouping === 'status' ? 'none' : grouping} embedded />
+        {#await import('./Board.svelte')}
+            <div class="flex min-h-48 items-center justify-center text-sm text-muted-foreground" role="status">Memuat Board…</div>
+        {:then { default: Board }}
+            <Board {workspace} {project} {tasks} {statuses} {filters} {allowedTransitions} grouping={grouping === 'status' ? 'none' : grouping} embedded onCreateTask={(status) => { createStatus = status; createTaskOpen = true; }} />
+        {:catch}
+            <p class="py-10 text-center text-sm text-destructive" role="alert">Board gagal dimuat. Coba muat ulang halaman.</p>
+        {/await}
     {:else if view === 'calendar'}
-        <Calendar {workspace} {project} tasks={timelineTasks} {milestones} {editableTaskIds} taskQuery={preservedQuery(true)} embedded />
+        {#await import('./Calendar.svelte')}
+            <div class="flex min-h-48 items-center justify-center text-sm text-muted-foreground" role="status">Memuat kalender…</div>
+        {:then { default: Calendar }}
+            <Calendar {workspace} {project} tasks={timelineTasks} {milestones} {editableTaskIds} taskQuery={preservedQuery(true)} embedded />
+        {:catch}
+            <p class="py-10 text-center text-sm text-destructive" role="alert">Kalender gagal dimuat. Coba muat ulang halaman.</p>
+        {/await}
     {:else}
-        <Gantt {workspace} {project} tasks={timelineTasks} {milestones} {modules} {editableTaskIds} taskQuery={preservedQuery(true)} embedded />
+        {#await import('./Gantt.svelte')}
+            <div class="flex min-h-48 items-center justify-center text-sm text-muted-foreground" role="status">Memuat Gantt…</div>
+        {:then { default: Gantt }}
+            <Gantt {workspace} {project} tasks={timelineTasks} {milestones} {modules} {editableTaskIds} taskQuery={preservedQuery(true)} embedded />
+        {:catch}
+            <p class="py-10 text-center text-sm text-destructive" role="alert">Gantt gagal dimuat. Coba muat ulang halaman.</p>
+        {/await}
     {/if}
 
         </div>
@@ -685,13 +713,13 @@
     </Sheet>
 {/if}
 
-<Dialog bind:open={createTaskOpen} onOpenChange={(open) => { createTaskOpen = open; }}>
+<Dialog bind:open={createTaskOpen} onOpenChange={(open) => { createTaskOpen = open; if (open) createPriority = 'medium'; }}>
     <DialogContent class="max-h-[92vh] max-w-xl overflow-y-auto border-border bg-background p-0 shadow-lg">
         <div class="px-6 pb-1 pt-5 sm:px-7"><DialogTitle class="text-sm font-medium text-muted-foreground">Task:</DialogTitle></div>
-        <Form {...TaskController.store.form({ workspace: workspace.id, project: project.id })} class="grid gap-4 px-6 pb-5 sm:px-7" onSuccess={() => { createTaskOpen = false; createAssigneeId = 'none'; createPriority = 'none'; }}>
+        <Form {...TaskController.store.form({ workspace: workspace.id, project: project.id })} class="grid gap-4 px-6 pb-5 sm:px-7" onSuccess={() => { createTaskOpen = false; createAssigneeId = 'none'; createPriority = 'medium'; createStatus = 'backlog'; }}>
             {#snippet children({ errors, processing })}
                 <div class="grid gap-2"><Label for="create-task-title" class="sr-only">Judul Task</Label><Input id="create-task-title" name="title" class="h-auto rounded-none border-0 bg-transparent px-0 text-xl font-medium shadow-none focus-visible:ring-0" required maxlength={200} placeholder="Apa yang perlu dikerjakan?" autocomplete="off" /><InputError message={errors.title} /></div>
-                <div class="grid gap-3 border-t border-border/70 pt-4"><div class="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center"><div class="flex items-center gap-2 text-sm text-muted-foreground"><CircleDashed class="size-4" aria-hidden="true" />Status</div><span class="inline-flex w-fit items-center gap-2 text-sm font-semibold text-foreground"><CircleDashed class="size-3.5 text-slate-400" aria-hidden="true" />Backlog</span></div><div class="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center"><div class="flex items-center gap-2 text-sm text-muted-foreground"><CircleAlert class="size-4" aria-hidden="true" />Priority</div><Select value={createPriority} onValueChange={(value) => { createPriority = value; }}><SelectTrigger id="create-task-priority" class="h-9 w-fit min-w-0 max-w-full justify-self-start rounded-md border border-border/70 bg-transparent px-2 text-sm shadow-none focus:ring-0"><span class="inline-flex items-center gap-2 px-1.5 py-1 text-muted-foreground">{#if selectedCreatePriority}<CircleAlert class="size-3.5" aria-hidden="true" />{selectedCreatePriority.label}{:else}Tidak ada priority{/if}</span></SelectTrigger><SelectContent><SelectItem value="none"><span class="inline-flex min-h-6 items-center rounded-md px-2 text-xs text-muted-foreground">Tidak ada priority</span></SelectItem>{#each priorities as priority (priority.value)}<SelectItem value={priority.value}><span class={`inline-flex min-h-6 items-center gap-1 rounded-md px-2 text-xs font-medium ${priorityTone(priority.label)}`}><CircleAlert class={`size-3.5 ${createPriorityTone(priority.value)}`} aria-hidden="true" />{priority.label}</span></SelectItem>{/each}</SelectContent></Select><input type="hidden" name="priority" value={createPriority === 'none' ? '' : createPriority} /></div><div class="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center"><div class="flex items-center gap-2 text-sm text-muted-foreground"><User class="size-4" aria-hidden="true" />PIC</div><PersonSelect bind:value={createAssigneeId} members={filterMembers} id="create-task-assignee" emptyOption={{ value: 'none', label: 'Belum ada PIC' }} size="size-5" class="h-9 w-fit px-2 text-sm" /><input type="hidden" name="assignee_id" value={createAssigneeId === 'none' ? '' : createAssigneeId} /></div><div class="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center"><div class="flex items-center gap-2 text-sm text-muted-foreground"><CalendarDays class="size-4" aria-hidden="true" />Deadline</div><Input id="create-task-due-date" name="due_date" type="date" class="h-8 w-auto border-0 bg-muted/30 px-2 text-sm shadow-none focus-visible:ring-0" /></div><div class="grid gap-1 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-start"><div></div><div class="grid gap-1 sm:grid-cols-2"><InputError message={errors.priority} /><InputError message={errors.assignee_id} /><InputError message={errors.due_date} /></div></div></div>
+                <div class="grid gap-3 border-t border-border/70 pt-4"><div class="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center"><div class="flex items-center gap-2 text-sm text-muted-foreground"><CircleDashed class="size-4" aria-hidden="true" />Status</div><Select value={createStatus} onValueChange={(value) => { createStatus = value; }}><SelectTrigger id="create-task-status" class="h-9 w-fit min-w-0 max-w-full justify-self-start rounded-md border border-border/70 bg-transparent px-2 text-sm shadow-none focus:ring-0"><span class="inline-flex items-center gap-2 px-1.5 py-1 text-muted-foreground"><span class={`flex size-5 items-center justify-center rounded-full border-2 border-current ${createStatusTone(createStatus)}`} aria-hidden="true"><span class="size-1.5 rounded-full bg-current"></span></span>{statuses.find((status) => status.value === createStatus)?.label ?? 'Backlog'}</span></SelectTrigger><SelectContent>{#each statuses as status (status.value)}<SelectItem value={status.value}><span class="inline-flex items-center gap-2"><span class={`flex size-5 items-center justify-center rounded-full border-2 border-current ${createStatusTone(status.value)}`} aria-hidden="true"><span class="size-1.5 rounded-full bg-current"></span></span>{status.label}</span></SelectItem>{/each}</SelectContent></Select><input type="hidden" name="status" value={createStatus} /></div><div class="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center"><div class="flex items-center gap-2 text-sm text-muted-foreground"><CircleAlert class="size-4" aria-hidden="true" />Priority</div><Select value={createPriority} onValueChange={(value) => { createPriority = value; }}><SelectTrigger id="create-task-priority" class="h-9 w-fit min-w-0 max-w-full justify-self-start rounded-md border border-border/70 bg-transparent px-2 text-sm shadow-none focus:ring-0"><span class="inline-flex items-center gap-2 px-1.5 py-1 text-muted-foreground">{#if selectedCreatePriority}<CircleAlert class="size-3.5" aria-hidden="true" />{selectedCreatePriority.label}{:else}Tidak ada priority{/if}</span></SelectTrigger><SelectContent><SelectItem value="none"><span class="inline-flex min-h-6 items-center rounded-md px-2 text-xs text-muted-foreground">Tidak ada priority</span></SelectItem>{#each priorities as priority (priority.value)}<SelectItem value={priority.value}><span class={`inline-flex min-h-6 items-center gap-1 rounded-md px-2 text-xs font-medium ${priorityTone(priority.label)}`}><CircleAlert class={`size-3.5 ${createPriorityTone(priority.value)}`} aria-hidden="true" />{priority.label}</span></SelectItem>{/each}</SelectContent></Select><input type="hidden" name="priority" value={createPriority === 'none' ? '' : createPriority} /></div><div class="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center"><div class="flex items-center gap-2 text-sm text-muted-foreground"><User class="size-4" aria-hidden="true" />PIC</div><PersonSelect bind:value={createAssigneeId} members={filterMembers} id="create-task-assignee" emptyOption={{ value: 'none', label: 'Belum ada PIC' }} size="size-5" class="h-9 w-fit px-2 text-sm" /><input type="hidden" name="assignee_id" value={createAssigneeId === 'none' ? '' : createAssigneeId} /></div><div class="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center"><div class="flex items-center gap-2 text-sm text-muted-foreground"><CalendarDays class="size-4" aria-hidden="true" />Deadline</div><Input id="create-task-due-date" name="due_date" type="date" class="h-8 w-auto border-0 bg-muted/30 px-2 text-sm shadow-none focus-visible:ring-0" /></div><div class="grid gap-1 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-start"><div></div><div class="grid gap-1 sm:grid-cols-2"><InputError message={errors.priority} /><InputError message={errors.assignee_id} /><InputError message={errors.due_date} /></div></div></div>
                 <div class="grid gap-1.5"><div class="flex items-center gap-2 text-xs text-muted-foreground"><TextAlignLeft class="size-3.5" aria-hidden="true" /><Label for="create-task-description" class="font-normal">Deskripsi <span>(opsional)</span></Label></div><textarea id="create-task-description" name="description" rows={3} maxlength={10000} placeholder="Tambahkan konteks pekerjaan..." class="min-h-20 w-full resize-y border-0 bg-transparent px-0 py-1 text-sm leading-6 outline-none placeholder:text-muted-foreground/60 focus-visible:ring-0"></textarea><InputError message={errors.description} /></div>
                 <div class="grid gap-1.5"><div class="flex items-center gap-2 text-xs text-muted-foreground"><TextAlignLeft class="size-3.5" aria-hidden="true" /><Label for="create-task-outcome" class="font-normal">Hasil yang diharapkan <span>(opsional)</span></Label></div><textarea id="create-task-outcome" name="expected_outcome" rows={2} maxlength={10000} placeholder="Hasil akhir yang ingin dicapai..." class="min-h-14 w-full resize-y border-0 bg-transparent px-0 py-1 text-sm leading-6 outline-none placeholder:text-muted-foreground/60 focus-visible:ring-0"></textarea><InputError message={errors.expected_outcome} /></div>
                 <div class="flex flex-col-reverse gap-2 border-t border-border/70 pt-4 sm:flex-row sm:justify-end"><Button type="button" variant="ghost" onclick={() => { createTaskOpen = false; }}>Batal</Button><Button type="submit" disabled={processing}>{processing ? 'Membuat...' : 'Buat Task'}</Button></div>

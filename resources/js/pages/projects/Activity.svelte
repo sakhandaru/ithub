@@ -7,7 +7,7 @@
 </script>
 
 <script lang="ts">
-    import { Link, page } from '@inertiajs/svelte';
+    import { page } from '@inertiajs/svelte';
     import ActivityIcon from 'carbon-icons-svelte/lib/Activity.svelte';
     import Search from 'carbon-icons-svelte/lib/Search.svelte';
     import ActivityTable, { matchesActivity } from '@/components/ActivityTable.svelte';
@@ -20,7 +20,7 @@
     type Workspace = { id: string; name: string };
     type Project = { id: string; name: string; identifier: string; archived_at: string | null };
     import type { ActivityItem } from '@/components/ActivityTable.svelte';
-    type Pagination = { current_page: number; last_page: number; total: number; from: number | null; to: number | null; previous_url: string | null; next_url: string | null };
+    type Pagination = { current_page: number; last_page: number; total: number; from: number | null; to: number | null; previous_url: string | null; next_url: string | null; per_page: number };
 
     let { workspace, project, activities, activityPagination }: { workspace: Workspace; project: Project; activities: ActivityItem[]; activityPagination: Pagination } = $props();
     let search = $state('');
@@ -31,7 +31,7 @@
 <AppHead title={`${project.identifier} · Activity Log`} />
 
 <div class="flex min-w-0 flex-col gap-5 px-4 py-5 sm:px-6 lg:px-8">
-    <PageHeader breadcrumbs={projectBreadcrumbs(page.props.unitContext?.active?.name ?? workspace.name, page.props.unitContext?.active?.id, toUrl(ProjectController.index(workspace.id)), project.name, toUrl(ProjectController.show({ workspace: workspace.id, project: project.id })), 'activity', activities.length, page.props.projectContext?.active?.icon)}>
+    <PageHeader breadcrumbs={projectBreadcrumbs(page.props.unitContext?.active?.name ?? workspace.name, page.props.unitContext?.active?.id, toUrl(ProjectController.index(workspace.id)), project.name, toUrl(ProjectController.show({ workspace: workspace.id, project: project.id })), 'activity', activityPagination.total, page.props.projectContext?.active?.icon)}>
         {#snippet actions()}
             <div class="flex min-h-7 flex-wrap items-center justify-end gap-1.5">
                 <label class="relative h-7 w-52 sm:w-60">
@@ -54,16 +54,6 @@
             <p class="mt-1 text-sm text-muted-foreground">Aktivitas perubahan Project dan Task akan muncul di sini.</p>
         </section>
     {:else}
-        <ActivityTable activities={filteredActivities} timeZone={workspaceTimezone} />
-    {/if}
-    {#if activityPagination.last_page > 1}
-        <nav class="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 py-3 text-xs text-muted-foreground" aria-label="Pagination Activity Project">
-            <span>{activityPagination.from ?? 0}–{activityPagination.to ?? 0} dari {activityPagination.total} Aktivitas</span>
-            <div class="flex items-center gap-2">
-                {#if activityPagination.previous_url}<Link href={activityPagination.previous_url} preserveScroll class="rounded-md border border-border px-2.5 py-1.5 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Sebelumnya</Link>{/if}
-                <span>Halaman {activityPagination.current_page} dari {activityPagination.last_page}</span>
-                {#if activityPagination.next_url}<Link href={activityPagination.next_url} preserveScroll class="rounded-md border border-border px-2.5 py-1.5 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Berikutnya</Link>{/if}
-            </div>
-        </nav>
+        <ActivityTable activities={filteredActivities} timeZone={workspaceTimezone} pagination={activityPagination} />
     {/if}
 </div>

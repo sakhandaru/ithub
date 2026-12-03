@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Tasks\TransitionTask;
 use App\Enums\TaskPriority;
 use App\Enums\TaskStatus;
 use App\Models\Project;
@@ -34,7 +35,7 @@ class MyTaskController extends Controller
         $view = $request->string('view', 'all')->toString();
         $view = in_array($view, ['all', 'today', 'week', 'unscheduled', 'waiting', 'blocked', 'overdue', 'completed'], true) ? $view : 'all';
 
-        return $this->render($user, $unitIds, $unit, $view);
+        return $this->render($user, $unitIds, $unit, $view, app(TransitionTask::class));
     }
 
     public function unit(Unit $unit): RedirectResponse
@@ -47,7 +48,7 @@ class MyTaskController extends Controller
     /**
      * @param  Collection<int, string>  $unitIds
      */
-    private function render(User $user, Collection $unitIds, ?Unit $unit, string $view): Response
+    private function render(User $user, Collection $unitIds, ?Unit $unit, string $view, TransitionTask $transitionTask): Response
     {
         $projects = Project::query()
             ->visibleTo($user)
@@ -86,7 +87,16 @@ class MyTaskController extends Controller
             };
         };
         $taskPage = $applyView(clone $baseTaskQuery, $view)
-            ->with(['project:id,workspace_id,unit_id,name,identifier', 'project.unit:id,name', 'labels:id,name,color', 'dailyPlanItems.dailyPlan', 'blockers'])
+            ->with([
+                'project:id,workspace_id,unit_id,name,identifier',
+                'project.unit:id,name',
+                'labels:id,name,color',
+                'dailyPlanItems' => fn ($query) => $query
+                    ->where('state', '!=', 'removed')
+                    ->whereHas('dailyPlan', fn ($planQuery) => $planQuery->whereDate('plan_date', $today)),
+                'dailyPlanItems.dailyPlan' => fn ($query) => $query->whereDate('plan_date', $today),
+                'blockers' => fn ($query) => $query->where('status', 'active'),
+            ])
             ->orderByRaw('due_date is null')
             ->orderBy('due_date')
             ->orderByDesc('created_at')
@@ -94,6 +104,8 @@ class MyTaskController extends Controller
             ->withQueryString();
         $tasks = collect($taskPage->items());
         $activeTasksCount = (clone $baseTaskQuery)->whereNotIn('status', [TaskStatus::Done->value, TaskStatus::Canceled->value])->count();
+        $views = collect(['all', 'today', 'week', 'unscheduled', 'waiting', 'blocked', 'overdue', 'completed'])
+            ->mapWithKeys(fn (string $item): array => [$item => $applyView(clone $baseTaskQuery, $item)->count()]);
 
         return Inertia::render('MyTasks', [
             'scope' => $unit ? 'unit' : 'global',
@@ -106,12 +118,17 @@ class MyTaskController extends Controller
                 'workspace_name' => $availableUnit->workspace?->name,
             ])->values(),
             'tasks' => $tasks->map(fn (Task $task): array => $this->taskSummary($task))->values(),
-            'views' => collect(['all', 'today', 'week', 'unscheduled', 'waiting', 'blocked', 'overdue', 'completed'])->mapWithKeys(fn (string $item): array => [$item => $applyView(clone $baseTaskQuery, $item)->count()]),
+            'allowedTransitions' => $tasks->mapWithKeys(function (Task $task) use ($transitionTask): array {
+                $status = TaskStatus::from((string) $task->getRawOriginal('status'));
+
+                return [$task->id => array_map(static fn (TaskStatus $target): string => $target->value, $transitionTask->allowedStatuses($status))];
+            })->all(),
+            'views' => $views,
             'stats' => [
-                'total' => (clone $baseTaskQuery)->count(),
+                'total' => $views['all'],
                 'active' => $activeTasksCount,
-                'overdue' => $applyView(clone $baseTaskQuery, 'overdue')->count(),
-                'completed' => $applyView(clone $baseTaskQuery, 'completed')->count(),
+                'overdue' => $views['overdue'],
+                'completed' => $views['completed'],
             ],
             'pagination' => [
                 'current_page' => $taskPage->currentPage(),

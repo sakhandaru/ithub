@@ -18,7 +18,7 @@ final class TransitionTask
     /** @var array<string, list<string>> */
     private const array AllowedTransitions = [
         'backlog' => ['in_progress'],
-        'in_progress' => ['review', 'blocked', 'canceled'],
+        'in_progress' => ['review', 'done', 'blocked', 'canceled'],
         'review' => ['done', 'in_progress', 'blocked', 'canceled'],
         'blocked' => ['in_progress', 'canceled'],
         'done' => ['in_progress'],
@@ -52,10 +52,6 @@ final class TransitionTask
             if ($isReopen && blank($reason)) {
                 throw ValidationException::withMessages(['reason' => 'Alasan wajib diisi saat membuka kembali Task.']);
             }
-            if ($target === TaskStatus::Done && blank($completionNote) && blank($evidenceUrl)) {
-                throw ValidationException::withMessages(['completion_note' => 'Catatan penyelesaian atau URL bukti wajib diisi sebelum Done.']);
-            }
-
             $attributes = [
                 'status' => $target,
                 'blocked_reason' => $target === TaskStatus::Blocked ? $reason : null,

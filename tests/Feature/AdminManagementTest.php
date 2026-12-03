@@ -2,6 +2,7 @@
 
 use App\Actions\Workspaces\CreateWorkspace;
 use App\Enums\SystemRole;
+use App\Models\AuditLog;
 use App\Models\User;
 use App\Models\WorkspaceMembership;
 use Illuminate\Support\Facades\Notification;
@@ -12,7 +13,7 @@ test('only admins can access global management areas', function (): void {
 
     $this->actingAs($admin)->get(route('admin.management', 'users'))
         ->assertOk()
-        ->assertInertia(fn ($page) => $page->component('admin/Administration')->where('section', 'users'));
+        ->assertInertia(fn ($page) => $page->component('admin/Users'));
 
     $this->actingAs($user)->get(route('admin.management', 'users'))->assertForbidden();
 });
@@ -35,7 +36,25 @@ test('admin management units includes project and member counts', function (): v
 
     $this->actingAs($admin)->get(route('admin.management', 'units'))
         ->assertOk()
-        ->assertInertia(fn ($page) => $page->component('admin/Administration')->where('section', 'units')->has('units'));
+        ->assertInertia(fn ($page) => $page->component('admin/Units')->where('section', 'units')
+            ->where('units.0.memberships_count', 1)->where('units.0.projects_count', 0)
+            ->has('units.0.leads')->has('units.0.archived_at'));
+});
+
+test('admin audit log uses the activity table data and paginates entries', function (): void {
+    $admin = User::factory()->create(['system_role' => SystemRole::Admin]);
+    $workspace = app(CreateWorkspace::class)->handle($admin, 'Engineering', 'Asia/Jakarta');
+    AuditLog::factory()->count(10)->create(['workspace_id' => $workspace->id, 'actor_id' => $admin->id]);
+
+    $this->actingAs($admin)->get(route('admin.management', 'audit-log'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->component('admin/AuditLog')
+            ->has('activities', 10)
+            ->has('activities.0.entity')
+            ->has('activities.0.workspace')
+            ->missing('activities.0.before')
+            ->where('activityPagination.total', 11)
+            ->where('activityPagination.last_page', 2));
 });
 
 test('admins can filter users and open user details', function (): void {
@@ -46,7 +65,7 @@ test('admins can filter users and open user details', function (): void {
     $this->actingAs($admin)->get(route('admin.management', ['section' => 'users', 'search' => 'Rina', 'user' => $target->id]))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
-            ->component('admin/Administration')
+            ->component('admin/Users')
             ->where('filters.search', 'Rina')
             ->where('selectedUser.id', $target->id)
             ->has('users', 1));
@@ -86,6 +105,21 @@ test('admins cannot deactivate themselves or the last active admin', function ()
 
     $this->actingAs($admin)->patch(route('admin.users.status.update', $admin), ['is_active' => false])
         ->assertSessionHasErrors('is_active');
+});
+
+test('admins can delete another user but not themselves or the last active admin', function (): void {
+    $admin = User::factory()->create(['system_role' => SystemRole::Admin]);
+    $user = User::factory()->create();
+
+    $this->actingAs($admin)->delete(route('admin.users.destroy', $user))
+        ->assertRedirect(route('admin.management', ['section' => 'users']));
+
+    expect(User::query()->find($user->id))->toBeNull();
+
+    $this->actingAs($admin)->delete(route('admin.users.destroy', $admin))
+        ->assertSessionHasErrors('user');
+
+    expect(User::query()->find($admin->id))->not->toBeNull();
 });
 
 test('activating a pending user adds them to the primary workspace', function (): void {

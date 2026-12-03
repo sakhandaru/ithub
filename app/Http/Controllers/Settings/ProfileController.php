@@ -10,8 +10,10 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
+use Laravel\Fortify\Features;
 
 class ProfileController extends Controller
 {
@@ -20,9 +22,33 @@ class ProfileController extends Controller
      */
     public function edit(Request $request): Response
     {
+        $user = $request->user();
+        $canAccessSecuritySettings = ! config('fortify.email_verification')
+            || ! ($user instanceof MustVerifyEmail)
+            || $user->hasVerifiedEmail();
+        $canManagePasskeys = Features::canManagePasskeys();
+
         return Inertia::render('settings/Profile', [
-            'mustVerifyEmail' => config('fortify.email_verification') && $request->user() instanceof MustVerifyEmail,
-            'usesGoogleLogin' => $request->user()->google_id !== null,
+            'mustVerifyEmail' => config('fortify.email_verification') && $user instanceof MustVerifyEmail,
+            'usesGoogleLogin' => $user->google_id !== null,
+            'canAccessSecuritySettings' => $canAccessSecuritySettings,
+            'canManagePasskeys' => $canManagePasskeys,
+            'passkeys' => $canManagePasskeys && $canAccessSecuritySettings
+                ? $user->passkeys()
+                    ->select(['id', 'name', 'credential', 'created_at', 'last_used_at'])
+                    ->latest()
+                    ->get()
+                    ->map(fn ($passkey) => [
+                        'id' => $passkey->id,
+                        'name' => $passkey->name,
+                        'authenticator' => $passkey->authenticator,
+                        'created_at_diff' => $passkey->created_at->diffForHumans(),
+                        'last_used_at_diff' => $passkey->last_used_at?->diffForHumans(),
+                    ])
+                    ->values()
+                    ->all()
+                : [],
+            'passwordRules' => Password::defaults()->toPasswordRulesString(),
             'status' => $request->session()->get('status'),
         ]);
     }

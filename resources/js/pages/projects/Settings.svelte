@@ -4,7 +4,7 @@
 
 <script lang="ts">
     import { Form, Link, page } from '@inertiajs/svelte';
-    import { onMount } from 'svelte';
+    import { onMount, tick } from 'svelte';
     import { createTable, tableFeatures } from '@tanstack/svelte-table';
     import type { ColumnDef } from '@tanstack/svelte-table';
     import ArrowUpRight from 'carbon-icons-svelte/lib/ArrowUpRight.svelte';
@@ -22,6 +22,7 @@
     import InputError from '@/components/InputError.svelte';
     import PersonChip from '@/components/PersonChip.svelte';
     import PersonSelect from '@/components/PersonSelect.svelte';
+    import SettingsTabs from '@/components/SettingsTabs.svelte';
     import { Button } from '@/components/ui/button';
     import { Input } from '@/components/ui/input';
     import { Label } from '@/components/ui/label';
@@ -89,9 +90,18 @@
     let newProjectMember = $state('');
     let newProjectMemberRole = $state('');
     let projectMemberRoles = $state<Record<string, string>>({});
+    let activeSettingsTab = $state('general');
+    const settingsTabs = $derived([
+        { id: 'general', label: 'Umum' },
+        { id: 'members', label: `Anggota · ${projectMembers.length}` },
+        ...(canViewAudit ? [{ id: 'audit', label: 'Audit Log' }] : []),
+        ...(canArchive || canRestore || canDelete ? [{ id: 'danger', label: 'Danger Zone' }] : []),
+    ]);
     let settingsInitialized = false;
-    onMount(() => {
+    onMount(async () => {
         if (window.location.hash === '#project-danger-zone') {
+            activeSettingsTab = 'danger';
+            await tick();
             document.getElementById('project-danger-zone')?.scrollIntoView({ block: 'start' });
         }
     });
@@ -150,90 +160,76 @@
         </div>
     {/if}
 
-    <div class="min-w-0 space-y-0">
-        <section class="max-w-4xl border-b border-border/70 py-7 first:pt-0">
-            <div>
-                <p class="text-xs font-medium text-muted-foreground">Project settings</p>
-                <h2 class="mt-1 text-lg font-semibold tracking-tight">Umum</h2>
-                <p class="mt-1 text-sm text-muted-foreground">Identitas dan konteks kerja Project ini.</p>
-            </div>
+    <main class="min-w-0">
+        <SettingsTabs tabs={settingsTabs} bind:value={activeSettingsTab} idPrefix="project-settings" label="Pengaturan Project" />
 
-            <div class="mt-6">
-                <div class="grid gap-2 border-y border-border/70 py-4 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-center">
-                    <div>
-                        <p class="text-sm font-medium">Project ID</p>
-                        <p class="mt-0.5 text-xs text-muted-foreground">Tidak dapat diubah</p>
-                    </div>
-                    <code id="project-id" class="w-fit rounded-md bg-muted px-2.5 py-1.5 font-mono text-xs text-muted-foreground">{project.identifier}</code>
+        <div id="project-settings-panel-general" role="tabpanel" aria-labelledby="project-settings-tab-general" tabindex="0" class:hidden={activeSettingsTab !== 'general'} class="outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <section class="max-w-4xl py-2">
+                <div class="mb-4 flex items-center justify-between gap-4 rounded-md border border-border/70 bg-muted/30 px-3 py-2.5">
+                    <span class="text-sm font-medium">Project ID <span class="ml-1 text-xs font-normal text-muted-foreground">Tidak dapat diubah</span></span>
+                    <code id="project-id" class="font-mono text-xs text-muted-foreground">{project.identifier}</code>
                 </div>
 
                 {#if canManage && !project.archived}
-                    <Form {...ProjectSettingsController.update.form({ workspace: workspace.id, project: project.id })} class="mt-0 grid gap-0 divide-y divide-border/70">
+                    <Form {...ProjectSettingsController.update.form({ workspace: workspace.id, project: project.id })} class="grid gap-4">
                         {#snippet children({ errors, processing })}
-                            <div class="grid gap-2 py-4 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-center">
-                                <Label for="project-name" class="text-sm">Nama Project</Label>
-                                <div>
-                                    <Input id="project-name" name="name" value={project.name} required maxlength={120} class="h-9 text-sm" />
-                                    <InputError message={errors.name} />
-                                </div>
+                            <div class="grid gap-1.5">
+                                <Label for="project-name">Nama Project</Label>
+                                <Input id="project-name" name="name" value={project.name} required maxlength={120} class="h-9" />
+                                <InputError message={errors.name} />
                             </div>
-                            <div class="grid gap-2 py-4 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-start">
-                                <div>
-                                    <Label for="project-description" class="text-sm">Deskripsi</Label>
-                                    <p class="mt-0.5 text-xs text-muted-foreground">Tujuan atau konteks singkat Project.</p>
-                                </div>
-                                <div>
-                                    <textarea id="project-description" name="description" rows={3} class="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-ring">{project.description ?? ''}</textarea>
-                                    <InputError message={errors.description} />
-                                </div>
+                            <div class="grid gap-1.5">
+                                <Label for="project-description">Deskripsi singkat</Label>
+                                <textarea id="project-description" name="description" rows={3} class="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-ring">{project.description ?? ''}</textarea>
+                                <InputError message={errors.description} />
                             </div>
-                            <div class="grid gap-x-8 sm:grid-cols-2">
-                                <div class="grid gap-2 border-b border-border/70 py-4">
-                                    <Label for="project-unit" class="text-sm">Unit utama</Label>
+                            <div class="grid gap-x-4 gap-y-6 sm:grid-cols-2">
+                                <div class="grid gap-1.5">
+                                    <Label for="project-unit">Unit utama</Label>
                                     <Select value={selectedUnit} onValueChange={(value) => { selectedUnit = value; }}><SelectTrigger id="project-unit" class="h-9 w-full rounded-md border border-border/70 bg-background px-3 text-sm shadow-none focus:ring-2 focus:ring-ring"><span>{units.find((unit) => unit.id === selectedUnit)?.name ?? 'Pilih Unit'}</span></SelectTrigger><SelectContent>{#each units as unit (unit.id)}<SelectItem value={unit.id}>{unit.name}</SelectItem>{/each}</SelectContent></Select><input type="hidden" name="unit_id" value={selectedUnit} required />
                                     <InputError message={errors.unit_id} />
                                 </div>
-                                <div class="grid gap-2 border-b border-border/70 py-4">
-                                    <Label for="project-visibility" class="text-sm">Visibility</Label>
+                                <div class="grid gap-1.5">
+                                    <Label for="project-visibility">Visibility</Label>
                                     <Select value={selectedVisibility} onValueChange={(value) => { selectedVisibility = value; }}><SelectTrigger id="project-visibility" class="h-9 w-full rounded-md border border-border/70 bg-background px-3 text-sm shadow-none focus:ring-2 focus:ring-ring"><span>{visibilities.find((visibility) => visibility.value === selectedVisibility)?.label ?? 'Pilih visibility'}</span></SelectTrigger><SelectContent>{#each visibilities as visibility}<SelectItem value={visibility.value}>{visibility.label}</SelectItem>{/each}</SelectContent></Select><input type="hidden" name="visibility" value={selectedVisibility} required />
                                     <InputError message={errors.visibility} />
                                 </div>
-                                <div class="grid gap-2 border-b border-border/70 py-4">
-                                    <Label for="project-lead" class="text-sm">Project Lead</Label>
+                                <div class="grid gap-1.5">
+                                    <Label for="project-lead">Project Lead</Label>
                                     <PersonSelect bind:value={selectedLead} {members} id="project-lead" name="project_lead_id" placeholder="Pilih Project Lead" class="h-9 text-sm" />
                                     <InputError message={errors.project_lead_id} />
                                 </div>
-                                <div class="grid gap-2 border-b border-border/70 py-4">
-                                    <Label for="default-assignee" class="text-sm">PIC default</Label>
+                                <div class="grid gap-1.5">
+                                    <Label for="default-assignee">PIC default</Label>
                                     <PersonSelect bind:value={selectedAssignee} {members} id="default-assignee" name="default_assignee_id" emptyOption={{ value: '', label: 'Tidak ada PIC' }} placeholder="Pilih PIC" class="h-9 text-sm" />
                                     <InputError message={errors.default_assignee_id} />
                                 </div>
-                                <div class="grid gap-2 border-b border-border/70 py-4">
-                                    <Label for="start-date" class="text-sm">Tanggal mulai</Label>
+                                <div class="grid gap-1.5">
+                                    <Label for="start-date">Tanggal mulai</Label>
                                     <Input id="start-date" name="start_date" type="date" value={project.start_date ?? ''} class="h-9 text-sm" />
                                     <InputError message={errors.start_date} />
                                 </div>
-                                <div class="grid gap-2 border-b border-border/70 py-4">
-                                    <Label for="target-date" class="text-sm">Target selesai</Label>
+                                <div class="grid gap-1.5">
+                                    <Label for="target-date">Target selesai</Label>
                                     <Input id="target-date" name="target_date" type="date" value={project.target_date ?? ''} class="h-9 text-sm" />
                                     <InputError message={errors.target_date} />
                                 </div>
                             </div>
-                            <div class="flex justify-end pt-4"><Button type="submit" class="min-h-10 px-4" disabled={processing}>{processing ? 'Menyimpan...' : 'Simpan perubahan'}</Button></div>
+                            <div class="flex justify-end"><Button type="submit" class="h-9 px-3 text-xs" disabled={processing}>{processing ? 'Menyimpan...' : 'Simpan perubahan'}</Button></div>
                         {/snippet}
                     </Form>
                 {:else if project.archived}
                     <p class="mt-5 rounded-md bg-muted/40 px-3 py-2.5 text-sm text-muted-foreground">Pulihkan Project untuk mengubah pengaturannya.</p>
                 {/if}
-            </div>
         </section>
+        </div>
 
         {#if canArchive || canRestore || canDelete}
-            <section id="project-danger-zone" class="scroll-mt-6 border-b border-destructive/30 py-7" aria-labelledby="project-danger-zone-title">
-                <h2 id="project-danger-zone-title" class="text-base font-semibold text-destructive">Danger Zone</h2>
+            <div id="project-settings-panel-danger" role="tabpanel" aria-labelledby="project-settings-tab-danger" tabindex="0" class:hidden={activeSettingsTab !== 'danger'} class="outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <section id="project-danger-zone" class="max-w-4xl scroll-mt-6 py-2">
                 {#if project.archived}
-                    <p class="mt-1 text-sm text-muted-foreground">Pulihkan Project agar kembali muncul di daftar Project aktif.</p>
-                    <div class="mt-4 flex flex-wrap gap-2">
+                    <p class="text-sm text-muted-foreground">Pulihkan Project agar kembali muncul di daftar Project aktif.</p>
+                    <div class="mt-3 flex flex-wrap gap-2">
                         {#if canRestore}
                             <Form {...ProjectArchiveController.restore.form({ workspace: workspace.id, project: project.id })}>
                                 <Button type="submit" variant="outline" class="border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-950/30">Pulihkan Project</Button>
@@ -246,7 +242,7 @@
                         {/if}
                     </div>
                 {:else}
-                    <p class="mt-1 text-sm text-muted-foreground">Arsipkan Project jika sudah tidak digunakan. Data dan Task tidak akan dihapus.</p>
+                    <p class="text-sm text-muted-foreground">Arsipkan Project jika sudah tidak digunakan. Data dan Task tidak akan dihapus.</p>
                     {#if canArchive}
                         <Form {...ProjectArchiveController.archive.form({ workspace: workspace.id, project: project.id })} class="mt-4">
                             <Button type="submit" variant="outline" class="border-destructive/40 text-destructive hover:bg-destructive/10" onclick={(event) => { if (!window.confirm(`Arsipkan Project ${project.name}?`)) event.preventDefault(); }}>Arsipkan Project</Button>
@@ -254,13 +250,13 @@
                     {/if}
                 {/if}
             </section>
+            </div>
         {/if}
 
     {#if canViewAudit}
-        <section class="border-b border-border/70 py-7">
-            <h2 class="text-base font-semibold">Audit Log</h2>
-            <p class="mt-1 text-sm text-muted-foreground">Perubahan penting Project dan membership.</p>
-            {#if auditLogs.length === 0}<p class="mt-5 text-sm text-muted-foreground">Belum ada Audit Log.</p>{:else}<ol class="mt-5 grid gap-3 border-l pl-4">{#each auditLogs as log (log.id)}<li><p class="text-sm font-medium">{log.action}</p><div class="mt-1 flex items-center gap-2 text-xs text-muted-foreground"><PersonChip user={log.actor} size="size-4" emptyLabel="Sistem" /><span aria-hidden="true">·</span><span>{formatDateTime(log.created_at, workspaceTimezone)}</span></div></li>{/each}</ol>{/if}
+        <div id="project-settings-panel-audit" role="tabpanel" aria-labelledby="project-settings-tab-audit" tabindex="0" class:hidden={activeSettingsTab !== 'audit'} class="outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <section class="max-w-4xl py-2">
+            {#if auditLogs.length === 0}<p class="text-sm text-muted-foreground">Belum ada Audit Log.</p>{:else}<ol class="grid gap-3 border-l pl-4">{#each auditLogs as log (log.id)}<li><p class="text-sm font-medium">{log.action}</p><div class="mt-1 flex items-center gap-2 text-xs text-muted-foreground"><PersonChip user={log.actor} size="size-4" emptyLabel="Sistem" /><span aria-hidden="true">·</span><span>{formatDateTime(log.created_at, workspaceTimezone)}</span></div></li>{/each}</ol>{/if}
             {#if auditLogPagination && auditLogPagination.last_page > 1}
                 <nav class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-3 text-xs text-muted-foreground" aria-label="Pagination Audit Log">
                     <span>{auditLogPagination.from ?? 0}–{auditLogPagination.to ?? 0} dari {auditLogPagination.total} event</span>
@@ -272,16 +268,16 @@
                 </nav>
             {/if}
         </section>
+        </div>
     {/if}
 
-        <section class="border-b border-border/70 py-7">
-            <h2 class="text-base font-semibold">Anggota Project</h2>
-            <p class="mt-1 text-sm text-muted-foreground">Role Project berbeda dari role Workspace.</p>
+        <div id="project-settings-panel-members" role="tabpanel" aria-labelledby="project-settings-tab-members" tabindex="0" class:hidden={activeSettingsTab !== 'members'} class="outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <section class="py-2">
             {#if canManage}
-                <Form {...ProjectMemberController.store.form({ workspace: workspace.id, project: project.id })} class="mt-5 grid gap-4 border-y border-border/70 py-4 sm:grid-cols-[minmax(0,1fr)_12rem_auto] sm:items-end">
+                <Form {...ProjectMemberController.store.form({ workspace: workspace.id, project: project.id })} class="mb-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_auto] sm:items-end">
                     {#snippet children({ errors, processing })}
                         <div class="grid gap-2">
-                            <Label for="member-user">User</Label>
+                            <Label for="member-user">Anggota</Label>
                             <PersonSelect bind:value={newProjectMember} {members} id="member-user" name="user_id" placeholder="Pilih anggota Workspace" class="h-9 text-sm" />
                             <InputError message={errors.user_id} />
                         </div>
@@ -294,12 +290,12 @@
                             <input type="hidden" name="role" value={newProjectMemberRole} required />
                             <InputError message={errors.role} />
                         </div>
-                        <Button type="submit" class="min-h-11" disabled={processing}>Tambah</Button>
+                        <Button type="submit" class="h-9 px-3 text-xs" disabled={processing}>Tambah</Button>
                     {/snippet}
                 </Form>
             {/if}
 
-            <DataTable table={projectMemberTable} caption="Daftar anggota Project" headerIcons={projectMemberHeaderIcons} wrapperClass="mt-5 overflow-hidden rounded-lg border border-border/70 bg-card" tableClass="w-full min-w-[52rem] table-fixed border-collapse text-left text-xs" headerClass="border-b border-border/70 bg-muted/25 px-3 py-2 text-xs font-medium text-muted-foreground first:border-l-0 border-l border-border/60">
+            <DataTable table={projectMemberTable} caption="Daftar anggota Project" headerIcons={projectMemberHeaderIcons} wrapperClass="overflow-hidden rounded-lg border border-border/70 bg-card" tableClass="w-full min-w-[52rem] table-fixed border-collapse text-left text-xs" headerClass="border-b border-border/70 bg-muted/25 px-3 py-2 text-xs font-medium text-muted-foreground first:border-l-0 border-l border-border/60">
                 {#snippet children(row)}
                     {@const member = row.original}
                     <tr class="group border-b border-border/60 transition-colors last:border-b-0 hover:bg-muted/25">
@@ -338,6 +334,6 @@
                 {/snippet}
             </DataTable>
         </section>
-
-    </div>
+        </div>
+    </main>
 </div>

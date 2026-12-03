@@ -66,8 +66,8 @@ export function dashboardBreadcrumbs(scopeName: string, isUnitScope: boolean, un
     return [{ label: scopeName, href: unitId ? toUrl(unitDashboard(unitId)) : undefined, icon: 'none' }, { label: globalHeaderLabels.dashboard, icon: 'dashboard' }];
 }
 
-export function myTasksBreadcrumbs(scopeName: string, count: number, unitId?: string): BreadcrumbItem[] {
-    return [{ label: globalHeaderLabels.myTasks, icon: 'user' }, { label: scopeName, href: unitId ? toUrl(unitDashboard(unitId)) : undefined, icon: 'none', count }];
+export function myTasksBreadcrumbs(count: number): BreadcrumbItem[] {
+    return [{ label: globalHeaderLabels.myTasks, icon: 'user', count }];
 }
 
 export function unitPageBreadcrumbs(unitName: string, page: 'analytics' | 'activity', count?: number, unitId?: string): BreadcrumbItem[] {

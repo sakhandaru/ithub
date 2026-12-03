@@ -5,7 +5,7 @@
     import PersonSelect from '@/components/PersonSelect.svelte';
     import { Button } from '@/components/ui/button';
 
-    type Manager = { id: number; name: string; email: string };
+    type Manager = { id: number; name: string; email: string | null };
     type User = { id: number; manager: Manager | null; capacity: { week_start: string; points: number; reason: string | null } | null };
     let { user, managers }: { user: User; managers: Manager[] } = $props();
 </script>

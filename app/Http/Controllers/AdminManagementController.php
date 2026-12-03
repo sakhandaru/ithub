@@ -22,6 +22,52 @@ class AdminManagementController extends Controller
         $allowedSections = ['overview', 'users', 'units', 'audit-log'];
         abort_unless(in_array($section, $allowedSections, true), 404);
 
+        if ($section === 'audit-log') {
+            $perPage = $request->integer('per_page', 10);
+            if (! in_array($perPage, [10, 25, 50], true)) {
+                $perPage = 10;
+            }
+
+            $auditPage = AuditLog::query()
+                ->with(['actor:id,name,avatar', 'workspace:id,name'])
+                ->latest('created_at')
+                ->paginate($perPage)
+                ->withQueryString();
+
+            return Inertia::render('admin/AuditLog', [
+                'activities' => $auditPage->getCollection()->map(function (AuditLog $audit): array {
+                    $label = data_get($audit->after, 'name')
+                        ?? data_get($audit->after, 'title')
+                        ?? data_get($audit->before, 'name')
+                        ?? data_get($audit->before, 'title')
+                        ?? $audit->auditable_id;
+
+                    return [
+                        'id' => $audit->id,
+                        'action' => $audit->action,
+                        'created_at' => $audit->created_at->toIso8601String(),
+                        'actor' => $audit->actor?->only(['id', 'name', 'avatar']),
+                        'workspace' => $audit->workspace?->only(['name']),
+                        'entity' => [
+                            'type' => $audit->auditable_type ? class_basename($audit->auditable_type) : 'Sistem',
+                            'label' => (string) $label,
+                            'href' => null,
+                        ],
+                    ];
+                })->values(),
+                'activityPagination' => [
+                    'current_page' => $auditPage->currentPage(),
+                    'last_page' => $auditPage->lastPage(),
+                    'total' => $auditPage->total(),
+                    'from' => $auditPage->firstItem(),
+                    'to' => $auditPage->lastItem(),
+                    'previous_url' => $auditPage->previousPageUrl(),
+                    'next_url' => $auditPage->nextPageUrl(),
+                    'per_page' => $auditPage->perPage(),
+                ],
+            ]);
+        }
+
         $search = trim($request->string('search')->toString());
         $role = $request->string('role')->toString();
         $status = $request->string('status', 'all')->toString();
@@ -42,7 +88,11 @@ class AdminManagementController extends Controller
             ])->find($selectedId)
             : null;
 
-        return Inertia::render('admin/Administration', [
+        return Inertia::render(match ($section) {
+            'users' => 'admin/Users',
+            'units' => 'admin/Units',
+            default => 'admin/Administration',
+        }, [
             'section' => $section,
             'filters' => ['search' => $search, 'role' => $role, 'status' => $status, 'user' => $selectedUser?->id],
             'stats' => [
@@ -92,9 +142,8 @@ class AdminManagementController extends Controller
             'managers' => $section === 'users' ? User::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'email']) : [],
             'availableUnits' => $section === 'users' ? Unit::query()->with('workspace:id,name')->orderBy('name')->get(['id', 'workspace_id', 'name']) : [],
             'availableProjects' => $section === 'users' ? Project::query()->whereNull('archived_at')->with('workspace:id,name')->orderBy('name')->get(['id', 'workspace_id', 'name', 'identifier']) : [],
-            'units' => $section === 'units' ? Unit::query()->with('workspace:id,name')->withCount(['memberships', 'projects'])->orderBy('name')->get() : [],
+            'units' => $section === 'units' ? Unit::query()->with('leads.user:id,name,avatar')->withCount(['memberships', 'projects'])->orderBy('name')->get() : [],
             'workspaceId' => $section === 'units' ? Workspace::query()->value('id') : null,
-            'auditLogs' => $section === 'audit-log' ? AuditLog::query()->with(['actor:id,name', 'workspace:id,name'])->latest()->limit(100)->get() : [],
         ]);
     }
 }

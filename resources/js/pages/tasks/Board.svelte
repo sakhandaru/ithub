@@ -23,6 +23,7 @@
     import { Button } from '@/components/ui/button';
     import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog';
     import { toUrl } from '@/lib/utils';
+    import { toast } from 'svelte-sonner';
     import BoardColumn from '@/components/board/BoardColumn.svelte';
 
     type Workspace = { id: string; name: string };
@@ -32,7 +33,7 @@
     type Grouping = 'none' | 'assignee' | 'milestone';
 
     type Filters = { status: string; priority: string; assignee: string; requester: string; milestone: string; preset: string; no_deadline: boolean; no_evidence: boolean; search: string; sort: string; direction: string };
-    let { workspace, project, tasks, statuses, filters, allowedTransitions, grouping = 'none', embedded = false }: { workspace: Workspace; project: Project; tasks: Task[]; statuses: Status[]; filters: Filters; allowedTransitions: Record<string, string[]>; grouping?: Grouping; embedded?: boolean } = $props();
+    let { workspace, project, tasks, statuses, filters, allowedTransitions, grouping = 'none', embedded = false, onCreateTask }: { workspace: Workspace; project: Project; tasks: Task[]; statuses: Status[]; filters: Filters; allowedTransitions: Record<string, string[]>; grouping?: Grouping; embedded?: boolean; onCreateTask?: (status: string) => void } = $props();
     let optimisticTasks = $state<Task[]>([]);
     let dragSnapshot = $state<Task[]>([]);
     let draggedTaskId = $state<string | null>(null);
@@ -108,19 +109,14 @@
         }, {
             preserveScroll: true,
             onFinish: () => { busyTaskId = null; },
-            onError: () => { optimisticTasks = previous; transitionError = 'Perubahan status gagal disimpan. Task dikembalikan ke status sebelumnya.'; },
+            onError: () => { optimisticTasks = previous; toast.error('Perubahan status gagal disimpan. Task dikembalikan ke status sebelumnya.'); },
         });
     }
 
     function requestTransition(task: Task, target: string): void {
         if (task.status === target || project.archived_at) return;
-        if (!allowedTransitions[task.id]?.includes(target)) {
-            transitionError = `Perpindahan ${task.identifier} ke status tersebut tidak diizinkan.`;
-            return;
-        }
         const needsReason = target === 'blocked' || target === 'canceled' || (task.status === 'done' && target === 'in_progress');
-        const needsCompletionNote = target === 'done';
-        if (!needsReason && !needsCompletionNote) {
+        if (!needsReason) {
             submitTransition(task, target, '', '');
             return;
         }
@@ -136,16 +132,10 @@
     function confirmTransition(): void {
         if (!transitionTask) return;
         const needsReason = transitionTarget === 'blocked' || transitionTarget === 'canceled' || (transitionTask.status === 'done' && transitionTarget === 'in_progress');
-        const needsCompletionNote = transitionTarget === 'done';
         if (needsReason && !transitionReason.trim()) {
             transitionError = 'Alasan wajib diisi untuk perubahan status ini.';
             return;
         }
-        if (needsCompletionNote && !transitionCompletionNote.trim()) {
-            transitionError = 'Catatan penyelesaian atau URL bukti wajib diisi sebelum Done.';
-            return;
-        }
-
         const task = transitionTask;
         transitionOpen = false;
         submitTransition(task, transitionTarget, transitionReason, transitionCompletionNote);
@@ -217,14 +207,13 @@
     </PageHeader>
     {/if}
     {#if project.archived_at}<div class="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100" role="status">Project ini diarsipkan dan Board bersifat read-only.</div>{/if}
-    {#if transitionError && !transitionOpen}<div class="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">{transitionError}</div>{/if}
     <div class="flex items-center gap-2 rounded-md border border-border/80 bg-surface-2/50 px-3 py-2 text-xs text-muted-foreground sm:hidden"><MoveHorizontal class="size-4 shrink-0" aria-hidden="true" />Geser ke samping untuk melihat semua status. Gunakan menu pada kartu untuk memindahkan Task.</div>
 
     <DragDropProvider onDragStart={handleDragStart} onDragOver={handleDragOver} onDragEnd={handleDragEnd}>
         <div class="min-w-0 max-w-full overflow-x-auto overflow-y-hidden pb-4" role="region" aria-label="Board Task">
             <div class="flex w-max min-w-full gap-2.5 snap-x snap-mandatory sm:gap-3 sm:snap-none">
                 {#each statuses as status (status.value)}
-                    <BoardColumn {workspace} {project} {status} tasks={tasksFor(status.value)} {statuses} {allowedTransitions} {grouping} {compact} {busyTaskId} disabled={!!project.archived_at} {isOverdue} {statusVariant} {taskDetailUrl} onRequestTransition={requestTransition} />
+                    <BoardColumn {workspace} {project} {status} tasks={tasksFor(status.value)} {statuses} {allowedTransitions} {grouping} {compact} {busyTaskId} disabled={!!project.archived_at} {isOverdue} {statusVariant} {taskDetailUrl} onRequestTransition={requestTransition} {onCreateTask} />
                 {/each}
             </div>
         </div>
@@ -232,21 +221,22 @@
 </div>
 
 <Dialog bind:open={transitionOpen} onOpenChange={(open) => { if (!open) cancelTransition(); }}>
-    <DialogContent class="max-w-xl">
-        <DialogTitle>Konfirmasi perubahan status</DialogTitle>
-        <DialogDescription>
-            {#if transitionTask}Pindahkan {transitionTask.identifier} ke {statuses.find((status) => status.value === transitionTarget)?.label ?? transitionTarget}. Perubahan ini akan tercatat di Activity Log dan Audit Log.{/if}
-        </DialogDescription>
-        {#if transitionError}<p class="mt-4 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">{transitionError}</p>{/if}
+    <DialogContent class="max-w-lg gap-0 p-0">
+        <div class="border-b border-border/70 px-5 py-4 sm:px-6">
+            <DialogTitle class="text-base font-semibold tracking-tight">Ubah status Task</DialogTitle>
+            <DialogDescription class="mt-1.5 text-sm leading-5">
+                {#if transitionTask}<span class="font-medium text-foreground">{transitionTask.identifier}</span> akan dipindahkan ke <span class="font-medium text-foreground">{statuses.find((status) => status.value === transitionTarget)?.label ?? transitionTarget}</span>.{/if}
+            </DialogDescription>
+        </div>
+        <div class="grid gap-4 px-5 py-5 sm:px-6">
+        {#if transitionError}<p class="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">{transitionError}</p>{/if}
         {#if transitionTarget === 'blocked' || transitionTarget === 'canceled' || (transitionTask?.status === 'done' && transitionTarget === 'in_progress')}
-            <label class="mt-5 grid gap-2 text-sm font-medium" for="board-transition-reason">Alasan perubahan <span class="font-normal text-muted-foreground">(wajib)</span><textarea id="board-transition-reason" bind:value={transitionReason} rows={4} class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring" placeholder="Jelaskan konteks perubahan status"></textarea></label>
+            <label class="grid gap-2 text-sm font-medium" for="board-transition-reason">Alasan perubahan <span class="font-normal text-muted-foreground">· wajib</span><textarea id="board-transition-reason" bind:value={transitionReason} rows={3} class="w-full resize-y rounded-md border border-input bg-background px-3 py-2.5 text-sm font-normal leading-5 outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring" placeholder="Jelaskan konteks perubahan status"></textarea></label>
         {/if}
-        {#if transitionTarget === 'done'}
-            <label class="mt-5 grid gap-2 text-sm font-medium" for="board-completion-note">Catatan penyelesaian atau URL bukti <span class="font-normal text-muted-foreground">(wajib)</span><textarea id="board-completion-note" bind:value={transitionCompletionNote} rows={4} class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring" placeholder="Apa yang selesai atau di mana buktinya?"></textarea></label>
-        {/if}
-        <DialogFooter>
-            <Button variant="outline" onclick={cancelTransition}>Batal</Button>
-            <Button onclick={confirmTransition}>Simpan perubahan</Button>
+        </div>
+        <DialogFooter class="border-t border-border/70 px-5 py-3 sm:px-6">
+            <Button variant="outline" size="sm" onclick={cancelTransition}>Batal</Button>
+            <Button size="sm" onclick={confirmTransition}>Simpan perubahan</Button>
         </DialogFooter>
     </DialogContent>
 </Dialog>

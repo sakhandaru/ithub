@@ -40,6 +40,7 @@ declare module '@inertiajs/core' {
                     name: string;
                     icon: string;
                     identifier: string;
+                    can_create_task: boolean;
                 }>;
             };
             [key: string]: unknown;
