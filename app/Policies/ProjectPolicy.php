@@ -49,7 +49,9 @@ class ProjectPolicy
     public function create(User $user, Workspace $workspace): bool
     {
         return $user->canMutate()
-            && ($user->isAdmin() || ($this->workspaceRole($user, $workspace)?->canCreateProjects() ?? false));
+            && ($user->isAdmin()
+                || ($this->workspaceRole($user, $workspace)?->canCreateProjects() ?? false)
+                || ($user->can_create_projects && $workspace->memberships()->whereBelongsTo($user)->exists()));
     }
 
     /**

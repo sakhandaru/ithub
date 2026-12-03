@@ -129,7 +129,7 @@ Default Project adalah `Unit`.
 
 ### 8.1 Pembuatan Project
 
-Secara default, hanya Admin Utama dan Admin Unit yang dapat membuat Project. Permission tambahan untuk mengizinkan Anggota Unit membuat Project dapat ditambahkan kemudian.
+Secara default, Admin Utama dan Admin Unit dapat membuat Project. Admin sistem dapat memberikan izin `Buat Project` kepada user biasa melalui Manajemen User; izin ini berlaku pada Workspace tempat user menjadi anggota.
 
 Project memiliki:
 

@@ -5,6 +5,7 @@ use App\Http\Controllers\ActiveWorkspaceController;
 use App\Http\Controllers\AdminManagementController;
 use App\Http\Controllers\AdminManagerRelationshipController;
 use App\Http\Controllers\AdminUserController;
+use App\Http\Controllers\AdminUserPermissionController;
 use App\Http\Controllers\AdminUserProfileController;
 use App\Http\Controllers\AdminUserRoleController;
 use App\Http\Controllers\AdminUserStatusController;
@@ -87,6 +88,7 @@ Route::middleware(array_merge(['auth'], config('fortify.email_verification') ? [
     Route::patch('admin/users/{user}/manager', [AdminManagerRelationshipController::class, 'update'])->name('admin.users.manager.update');
     Route::patch('admin/users/{user}/capacity', [CapacityProfileController::class, 'update'])->name('admin.users.capacity.update');
     Route::put('admin/users/{user}/role', AdminUserRoleController::class)->name('admin.users.role.update');
+    Route::patch('admin/users/{user}/permissions', AdminUserPermissionController::class)->name('admin.users.permissions.update');
     Route::patch('admin/users/{user}/status', AdminUserStatusController::class)->name('admin.users.status.update');
 
     Route::get('workspaces/create', [WorkspaceController::class, 'create'])->name('workspaces.create');

@@ -120,6 +120,7 @@ class AdminManagementController extends Controller
                 'uses_google_login' => $selectedUser->google_id !== null,
                 'system_role' => $selectedUser->system_role->value,
                 'is_active' => $selectedUser->is_active,
+                'can_create_projects' => $selectedUser->can_create_projects,
                 'created_at' => $selectedUser->created_at?->toIso8601String(),
                 'units' => $selectedUser->unitMemberships->map(fn ($membership): array => [
                     'id' => $membership->id,
