@@ -37,6 +37,7 @@
     let optimisticTasks = $state<Task[]>([]);
     let dragSnapshot = $state<Task[]>([]);
     let draggedTaskId = $state<string | null>(null);
+    let invalidDropTarget = $state<string | null>(null);
     let busyTaskId = $state<string | null>(null);
     let transitionTask = $state<Task | null>(null);
     let transitionTarget = $state('');
@@ -153,6 +154,7 @@
     function handleDragStart(event: DragStartEvent): void {
         draggedTaskId = event.operation.source ? String(event.operation.source.id) : null;
         dragSnapshot = optimisticTasks;
+        invalidDropTarget = null;
     }
 
     function targetStatus(event: DragOverEvent): string | null {
@@ -170,6 +172,13 @@
         const status = targetStatus(event);
         if (!status) return;
 
+        const draggedTask = dragSnapshot.find((task) => task.id === draggedTaskId);
+        if (draggedTask && status !== draggedTask.status && !allowedTransitions[draggedTask.id]?.includes(status)) {
+            invalidDropTarget = status;
+            return;
+        }
+
+        invalidDropTarget = null;
         optimisticTasks = optimisticTasks.map((task) => task.id === draggedTaskId ? { ...task, status, status_label: statuses.find((item) => item.value === status)?.label ?? status } : task);
     }
 
@@ -183,10 +192,18 @@
         const task = dragSnapshot.find((item) => item.id === draggedTaskId);
         const movedTask = optimisticTasks.find((item) => item.id === draggedTaskId);
         const target = movedTask?.status;
+        const rejectedTarget = invalidDropTarget;
 
         resetDragState();
 
-        if (event.canceled || !task || !target || task.status === target) return;
+        invalidDropTarget = null;
+        if (event.canceled || !task) return;
+        if (rejectedTarget) {
+            const targetLabel = statuses.find((status) => status.value === rejectedTarget)?.label ?? rejectedTarget;
+            toast.error(`${task.status_label} tidak bisa langsung dipindahkan ke ${targetLabel}.`);
+            return;
+        }
+        if (!target || task.status === target) return;
         requestTransition(task, target);
     }
 

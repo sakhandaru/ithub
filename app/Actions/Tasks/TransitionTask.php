@@ -17,12 +17,12 @@ final class TransitionTask
 {
     /** @var array<string, list<string>> */
     private const array AllowedTransitions = [
-        'backlog' => ['in_progress'],
+        'backlog' => ['in_progress', 'blocked', 'canceled'],
         'in_progress' => ['review', 'done', 'blocked', 'canceled'],
         'review' => ['done', 'in_progress', 'blocked', 'canceled'],
         'blocked' => ['in_progress', 'canceled'],
-        'done' => ['in_progress'],
-        'canceled' => [],
+        'done' => ['in_progress', 'blocked', 'canceled'],
+        'canceled' => ['blocked'],
     ];
 
     public function __construct(private RecordAuditLog $recordAuditLog, private RecordActivity $recordActivity) {}
