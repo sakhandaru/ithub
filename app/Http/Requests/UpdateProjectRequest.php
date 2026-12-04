@@ -31,6 +31,7 @@ class UpdateProjectRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:120'],
+            'icon' => ['required', 'string', 'max:16', 'regex:/^\X$/u'],
             'unit_id' => ['required', 'string', Rule::exists('units', 'id')],
             'description' => ['nullable', 'string', 'max:10000'],
             'visibility' => ['required', Rule::enum(ProjectVisibility::class)],
@@ -52,6 +53,11 @@ class UpdateProjectRequest extends FormRequest
             $project = $this->route('project');
             $workspace = $this->route('workspace');
             $userIds = array_filter([(int) $this->input('project_lead_id'), (int) $this->input('default_assignee_id')]);
+            $icon = (string) $this->input('icon');
+
+            if (preg_match('/[\p{Extended_Pictographic}\p{Regional_Indicator}]/u', $icon) !== 1) {
+                $validator->errors()->add('icon', 'Ikon Project harus berupa emoji.');
+            }
 
             if ($project instanceof Project && $workspace instanceof Workspace && ! $workspace->units()->whereKey($this->string('unit_id')->toString())->exists()) {
                 $validator->errors()->add('unit_id', 'Unit harus berasal dari Workspace ini.');
@@ -70,6 +76,8 @@ class UpdateProjectRequest extends FormRequest
     {
         return [
             'name.required' => 'Nama Project wajib diisi.',
+            'icon.required' => 'Ikon Project wajib dipilih.',
+            'icon.regex' => 'Pilih satu emoji untuk ikon Project.',
             'unit_id.required' => 'Unit utama wajib dipilih.',
             'unit_id.exists' => 'Unit yang dipilih tidak ditemukan.',
             'visibility.enum' => 'Visibility Project tidak valid.',

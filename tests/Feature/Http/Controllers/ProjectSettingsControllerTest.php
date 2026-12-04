@@ -19,13 +19,36 @@ test('project admins can update project settings', function () {
     $this->actingAs($owner)
         ->patch(route('workspaces.projects.update', [$workspace, $project]), [
             'name' => 'Updated Portal',
+            'icon' => '🧭',
             'unit_id' => $workspace->units->first()->id,
             'visibility' => 'workspace',
             'project_lead_id' => $owner->id,
         ])
         ->assertRedirect();
 
-    $this->assertDatabaseHas('projects', ['id' => $project->id, 'name' => 'Updated Portal']);
+    $this->assertDatabaseHas('projects', ['id' => $project->id, 'name' => 'Updated Portal', 'icon' => '🧭']);
+});
+
+test('project settings reject icons that are not a single emoji', function () {
+    $owner = User::factory()->create();
+    $workspace = app(CreateWorkspace::class)->handle($owner, 'Engineering', 'Asia/Jakarta');
+    $project = Project::factory()->create([
+        'workspace_id' => $workspace->id,
+        'unit_id' => $workspace->units->first()->id,
+        'created_by_id' => $owner->id,
+    ]);
+    $project->memberships()->create(['user_id' => $owner->id, 'role' => ProjectRole::ProjectAdmin, 'joined_at' => now()]);
+
+    $this->actingAs($owner)
+        ->patch(route('workspaces.projects.update', [$workspace, $project]), [
+            'name' => $project->name,
+            'icon' => 'Portal',
+            'unit_id' => $workspace->units->first()->id,
+            'visibility' => 'workspace',
+        ])
+        ->assertSessionHasErrors(['icon' => 'Pilih satu emoji untuk ikon Project.']);
+
+    $this->assertDatabaseHas('projects', ['id' => $project->id, 'icon' => $project->icon]);
 });
 
 test('contributors cannot update project settings or manage members', function () {

@@ -27,7 +27,7 @@ class ProjectSettingsController extends Controller
 
         return Inertia::render('projects/Settings', [
             'workspace' => $workspace->only(['id', 'name']),
-            'project' => $project->only(['id', 'name', 'identifier', 'description', 'unit_id', 'project_lead_id', 'default_assignee_id', 'start_date', 'target_date', 'archived_at']) + [
+            'project' => $project->only(['id', 'name', 'icon', 'identifier', 'description', 'unit_id', 'project_lead_id', 'default_assignee_id', 'start_date', 'target_date', 'archived_at']) + [
                 'visibility' => ProjectVisibility::from((string) $project->getRawOriginal('visibility'))->value,
                 'archived' => $project->isArchived(),
             ],

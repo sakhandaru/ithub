@@ -38,6 +38,7 @@
     type Project = {
         id: string;
         name: string;
+        icon: string;
         identifier: string;
         description: string | null;
         unit_id: string;
@@ -173,6 +174,15 @@
                 {#if canManage && !project.archived}
                     <Form {...ProjectSettingsController.update.form({ workspace: workspace.id, project: project.id })} class="grid gap-4">
                         {#snippet children({ errors, processing })}
+                            <div class="grid gap-1.5">
+                                <Label for="project-icon">Ikon Project</Label>
+                                <div class="flex items-center gap-3">
+                                    <span class="flex size-10 shrink-0 items-center justify-center rounded-md bg-muted text-2xl" aria-hidden="true">{project.icon}</span>
+                                    <Input id="project-icon" name="icon" value={project.icon} required maxlength={16} class="h-10 w-24 text-center text-xl" aria-describedby="project-icon-help" />
+                                </div>
+                                <p id="project-icon-help" class="text-xs text-muted-foreground">Masukkan satu emoji. Ikon ini tampil di navigasi dan breadcrumb Project.</p>
+                                <InputError message={errors.icon} />
+                            </div>
                             <div class="grid gap-1.5">
                                 <Label for="project-name">Nama Project</Label>
                                 <Input id="project-name" name="name" value={project.name} required maxlength={120} class="h-9" />
