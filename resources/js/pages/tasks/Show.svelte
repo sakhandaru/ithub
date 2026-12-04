@@ -32,6 +32,7 @@
     import InputError from '@/components/InputError.svelte';
     import PageHeader from '@/components/PageHeader.svelte';
     import PersonChip from '@/components/PersonChip.svelte';
+    import ProjectMemberTagPicker from '@/components/ProjectMemberTagPicker.svelte';
     import { Badge } from '@/components/ui/badge';
     import { Button } from '@/components/ui/button';
     import { Input } from '@/components/ui/input';
@@ -143,15 +144,15 @@
         </section>
 
         <section class="border-b border-border/70 py-4" aria-labelledby="mentioned-users-heading">
-            <h2 id="mentioned-users-heading" class="text-sm font-semibold">Ditandai</h2>
-            {#if mentionedUsers.length > 0}<div class="mt-2 flex flex-wrap gap-2">{#each mentionedUsers as member (member.id)}<span class="rounded-full bg-muted px-2.5 py-1 text-xs">{member.name}</span>{/each}</div>{:else}<p class="mt-1 text-sm text-muted-foreground">Belum ada anggota yang ditandai.</p>{/if}
+            <h2 id="mentioned-users-heading" class="sr-only">Ditandai</h2>
             {#if canUpdate}
-                <Form {...TaskController.update.form({ workspace: workspace.id, project: project.id, task: task.id })} class="mt-3 grid gap-2" onSuccess={() => {}}>
+                <Form {...TaskController.update.form({ workspace: workspace.id, project: project.id, task: task.id })} class="grid gap-2" onSuccess={() => {}}>
                     <input type="hidden" name="mentioned_user_ids_present" value="1" />
-                    {#each taggableMembers as member (member.id)}<label class="flex min-h-9 items-center gap-2 rounded-md px-2 text-sm hover:bg-muted/40"><input type="checkbox" checked={selectedMentionIds.includes(String(member.id))} onchange={() => { const id = String(member.id); selectedMentionIds = selectedMentionIds.includes(id) ? selectedMentionIds.filter((selectedId) => selectedId !== id) : [...selectedMentionIds, id]; }} class="size-4 rounded border-input text-primary focus:ring-ring" /><span>{member.name}</span></label>{/each}
-                    {#each selectedMentionIds as memberId (memberId)}<input type="hidden" name="mentioned_user_ids[]" value={memberId} />{/each}
-                    <div class="flex justify-end"><Button type="submit" size="sm">Simpan orang yang ditandai</Button></div>
+                    <ProjectMemberTagPicker members={taggableMembers} bind:selectedIds={selectedMentionIds} label="Ditandai" />
+                    <div class="flex justify-end"><Button type="submit" size="sm">Simpan</Button></div>
                 </Form>
+            {:else}
+                <ProjectMemberTagPicker members={mentionedUsers} bind:selectedIds={selectedMentionIds} label="Ditandai" editable={false} />
             {/if}
         </section>
 
