@@ -5,6 +5,7 @@ use App\Http\Controllers\ActiveWorkspaceController;
 use App\Http\Controllers\AdminManagementController;
 use App\Http\Controllers\AdminManagerRelationshipController;
 use App\Http\Controllers\AdminUserController;
+use App\Http\Controllers\AdminUserPasswordController;
 use App\Http\Controllers\AdminUserPermissionController;
 use App\Http\Controllers\AdminUserProfileController;
 use App\Http\Controllers\AdminUserRoleController;
@@ -58,6 +59,7 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware(array_merge(['auth'], config('fortify.email_verification') ? ['verified'] : []))->group(function () {
+    Route::get('guide', fn () => Inertia\Inertia::render('Guide'))->name('guide');
     Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::get('meetings', [MeetingController::class, 'index'])->name('meetings.index');
     Route::get('meetings/create', [MeetingController::class, 'create'])->name('meetings.create');
@@ -85,6 +87,7 @@ Route::middleware(array_merge(['auth'], config('fortify.email_verification') ? [
     Route::post('admin/users', [AdminUserController::class, 'store'])->name('admin.users.store');
     Route::delete('admin/users/{user}', [AdminUserController::class, 'destroy'])->name('admin.users.destroy');
     Route::patch('admin/users/{user}/profile', AdminUserProfileController::class)->name('admin.users.profile.update');
+    Route::patch('admin/users/{user}/password', AdminUserPasswordController::class)->name('admin.users.password.update');
     Route::patch('admin/users/{user}/manager', [AdminManagerRelationshipController::class, 'update'])->name('admin.users.manager.update');
     Route::patch('admin/users/{user}/capacity', [CapacityProfileController::class, 'update'])->name('admin.users.capacity.update');
     Route::put('admin/users/{user}/role', AdminUserRoleController::class)->name('admin.users.role.update');
