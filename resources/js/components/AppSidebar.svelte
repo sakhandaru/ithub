@@ -16,6 +16,7 @@
     import Activity from 'carbon-icons-svelte/lib/Activity.svelte';
     import Flag from 'carbon-icons-svelte/lib/Flag.svelte';
     import Settings from 'carbon-icons-svelte/lib/Settings.svelte';
+    import Help from 'carbon-icons-svelte/lib/Help.svelte';
     import ShieldCheck from 'carbon-icons-svelte/lib/Security.svelte';
     import UserRound from 'carbon-icons-svelte/lib/UserAvatarFilled.svelte';
     import ChevronDown from 'carbon-icons-svelte/lib/ChevronDown.svelte';
@@ -74,6 +75,7 @@
     const isAdminManagement = $derived(url.currentUrl.startsWith('/admin'));
     const isSettings = $derived(url.currentUrl.startsWith('/settings') || isAdminManagement || isWorkspaceSettings);
     const isAccountSettings = $derived(url.currentUrl.startsWith('/settings'));
+    const isGuideActive = $derived(url.currentUrl.startsWith('/guide'));
     const isAdmin = $derived(page.props.auth?.user?.system_role === 'admin');
     const isDashboardActive = $derived(url.isCurrentUrl(dashboard(), url.currentUrl) && !isSettings);
     const isUnitDashboardActive = $derived(url.currentUrl.startsWith('/units/') && url.currentUrl.endsWith('/dashboard'));
@@ -218,6 +220,19 @@
                         <span class="sr-only">Admin</span>
                     </Link>
                 {/if}
+
+                <Link
+                    href="/guide"
+                    class="relative flex size-10 items-center justify-center rounded-md hover:bg-sidebar-accent/50 focus-visible:ring-2 focus-visible:ring-sidebar-ring {isGuideActive ? 'text-sidebar-foreground' : 'text-muted-foreground'}"
+                    aria-label="Panduan Penggunaan"
+                    aria-current={isGuideActive ? 'page' : undefined}
+                    title="Panduan Penggunaan"
+                    onclick={closeMobileNavigation}
+                >
+                    {#if isGuideActive}<span class="absolute inset-y-2 left-0 w-0.5 rounded-r bg-sidebar-primary" aria-hidden="true"></span>{/if}
+                    <Help class="size-5" aria-hidden="true" />
+                    <span class="sr-only">Panduan Penggunaan</span>
+                </Link>
 
                 <Link
                     href={toUrl(editProfile())}

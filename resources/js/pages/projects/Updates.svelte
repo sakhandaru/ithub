@@ -97,7 +97,7 @@
                             </div>
                             <footer class="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/70 px-4 py-3 text-xs text-muted-foreground sm:px-5">
                                 <PersonChip user={update.author} size="size-4" emptyLabel="Sistem" /><span aria-hidden="true">·</span><span class="inline-flex items-center gap-1.5"><CalendarDays class="size-3.5" aria-hidden="true" />Update berikutnya {update.next_update_at ?? 'belum dijadwalkan'}</span>
-                                {#if update.mentioned_users.length > 0}<span aria-hidden="true">·</span><span class="flex flex-wrap items-center gap-1.5">Bagikan ke {#each update.mentioned_users as user (user.id)}<PersonChip user={user} size="size-4" />{/each}</span>{/if}
+                                {#if update.mentioned_users.length > 0}<span aria-hidden="true">·</span><span class="flex flex-wrap items-center gap-1.5">Notifikasi ke {#each update.mentioned_users as user (user.id)}<PersonChip user={user} size="size-4" />{/each}</span>{/if}
                             </footer>
                         </div>
                     </article>
@@ -156,7 +156,10 @@
                 </div>
                 <div class="grid gap-2 border-t border-border/70 pt-4">
                     <div class="flex items-center justify-between gap-3">
-                        <Label class="text-sm text-muted-foreground">Bagikan ke</Label>
+                        <div class="grid gap-1">
+                            <Label class="text-sm text-muted-foreground">Kirim notifikasi ke</Label>
+                            <p class="text-xs text-muted-foreground">Pada Project dengan visibilitas Unit, semua anggota Unit dapat melihat Update. Pilihan di bawah hanya mengirim notifikasi.</p>
+                        </div>
                         <span class="text-xs text-muted-foreground">Opsional</span>
                     </div>
                     {#each selectedMentionIds as selectedId}
@@ -165,7 +168,7 @@
                     {/each}
                     <details class="group rounded-md border border-border/70">
                         <summary class="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                            <span>{selectedMentionIds.length > 0 ? `${selectedMentionIds.length} anggota dipilih` : 'Pilih anggota Project'}</span>
+                            <span>{selectedMentionIds.length > 0 ? `${selectedMentionIds.length} anggota dipilih` : 'Pilih anggota untuk notifikasi'}</span>
                             <ChevronDown class="size-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
                         </summary>
                         <div class="grid gap-1 border-t border-border/70 p-2">

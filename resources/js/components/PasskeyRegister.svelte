@@ -1,9 +1,12 @@
 <script lang="ts">
+    import { useForm } from '@inertiajs/svelte';
     import { usePasskeyRegister } from '@laravel/passkeys/svelte';
     import InputError from '@/components/InputError.svelte';
+    import PasswordInput from '@/components/PasswordInput.svelte';
     import { Button } from '@/components/ui/button';
     import { Input } from '@/components/ui/input';
     import { Label } from '@/components/ui/label';
+    import { store as confirmPassword } from '@/routes/password/confirm';
 
     let {
         onSuccess,
@@ -35,6 +38,7 @@
 
     let name = $state(getDefaultPasskeyName());
     let showForm = $state(false);
+    const confirmationForm = useForm({ password: '' });
     const passkeyRegister = usePasskeyRegister({
         onSuccess: () => {
             name = '';
@@ -43,19 +47,27 @@
         },
     });
 
-    const handleSubmit = async (event: SubmitEvent) => {
+    const handleSubmit = (event: SubmitEvent) => {
         event.preventDefault();
 
         if (!name.trim()) {
             return;
         }
 
-        await passkeyRegister.register(name.trim());
+        confirmationForm.post(confirmPassword.url(), {
+            preserveScroll: true,
+            onSuccess: async () => {
+                confirmationForm.reset('password');
+                await passkeyRegister.register(name.trim());
+            },
+            onError: () => confirmationForm.reset('password'),
+        });
     };
 
     const handleCancel = () => {
         showForm = false;
         name = '';
+        confirmationForm.reset('password');
     };
 </script>
 
@@ -87,6 +99,18 @@
             </p>
         </div>
 
+        <div class="grid gap-2">
+            <Label for="passkey-confirm-password">Kata sandi saat ini</Label>
+            <PasswordInput
+                id="passkey-confirm-password"
+                bind:value={confirmationForm.password}
+                autocomplete="current-password"
+                required
+            />
+            <p class="text-xs text-muted-foreground">Konfirmasi diperlukan sebelum passkey dapat didaftarkan.</p>
+            <InputError message={confirmationForm.errors.password} />
+        </div>
+
         {#if passkeyRegister.error}
             <InputError message={passkeyRegister.error} />
         {/if}
@@ -94,9 +118,11 @@
         <div class="flex gap-2">
             <Button
                 type="submit"
-                disabled={passkeyRegister.isLoading || !name.trim()}
+                disabled={confirmationForm.processing || passkeyRegister.isLoading || !name.trim() || !confirmationForm.password}
             >
-                {passkeyRegister.isLoading
+                {confirmationForm.processing
+                    ? 'Memeriksa kata sandi...'
+                    : passkeyRegister.isLoading
                     ? 'Mendaftarkan...'
                     : 'Daftarkan passkey'}
             </Button>
