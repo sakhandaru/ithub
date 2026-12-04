@@ -19,7 +19,7 @@ class ProjectUpdateController extends Controller
     {
         Gate::authorize('view', $project);
         $updatesPage = $project->updates()
-            ->with(['author:id,name', 'mentionedUsers:id,name'])
+            ->with(['author:id,name,avatar', 'mentionedUsers:id,name,avatar'])
             ->latest()
             ->paginate(20)
             ->withQueryString();
@@ -30,7 +30,7 @@ class ProjectUpdateController extends Controller
             'members' => $project->memberships()->with('user:id,name,avatar')->get()->map(fn ($membership): array => ['id' => $membership->user->id, 'name' => $membership->user->name, 'avatar' => $membership->user->avatar])->values(),
             'updates' => $updatesPage->getCollection()->map(fn ($update): array => [
                 'id' => $update->id, 'title' => $update->title, 'health' => $update->health, 'period_start' => $update->period_start, 'period_end' => $update->period_end, 'summary' => $update->summary,
-                'accomplishments' => $update->accomplishments, 'risks' => $update->risks, 'decisions_needed' => $update->decisions_needed, 'next_steps' => $update->next_steps, 'next_update_at' => $update->next_update_at, 'created_at' => $update->created_at->toIso8601String(), 'author' => $update->author?->only(['id', 'name']), 'mentioned_users' => $update->mentionedUsers->map(fn ($user): array => ['id' => $user->id, 'name' => $user->name])->values()->all(),
+                'accomplishments' => $update->accomplishments, 'risks' => $update->risks, 'decisions_needed' => $update->decisions_needed, 'next_steps' => $update->next_steps, 'next_update_at' => $update->next_update_at, 'created_at' => $update->created_at->toIso8601String(), 'author' => $update->author?->only(['id', 'name', 'avatar']), 'mentioned_users' => $update->mentionedUsers->map(fn ($user): array => ['id' => $user->id, 'name' => $user->name, 'avatar' => $user->avatar])->values()->all(),
             ])->values(),
             'updatesPagination' => [
                 'current_page' => $updatesPage->currentPage(),

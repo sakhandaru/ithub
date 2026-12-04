@@ -5,8 +5,9 @@ use App\Actions\Workspaces\CreateWorkspace;
 use App\Models\ActivityLog;
 use App\Models\User;
 
-test('project updates paginate', function (): void {
-    $owner = User::factory()->create();
+test('project updates paginate and include profile pictures for authors and mentioned users', function (): void {
+    $owner = User::factory()->create(['avatar' => 'avatars/owner.jpg']);
+    $mentionedUser = User::factory()->create(['avatar' => 'avatars/member.jpg']);
     $workspace = app(CreateWorkspace::class)->handle($owner, 'Engineering', 'Asia/Jakarta');
     $project = app(CreateProject::class)->handle($owner, $workspace, [
         'name' => 'Portal Internal',
@@ -15,7 +16,14 @@ test('project updates paginate', function (): void {
         'visibility' => 'workspace',
     ]);
 
-    $project->updates()->createMany(array_fill(0, 21, [
+    $update = $project->updates()->create([
+        'author_id' => $owner->id,
+        'health' => 'on_track',
+        'summary' => 'Update project',
+        'created_at' => now()->subDay(),
+    ]);
+    $update->mentionedUsers()->attach($mentionedUser);
+    $project->updates()->createMany(array_fill(0, 20, [
         'author_id' => $owner->id,
         'health' => 'on_track',
         'summary' => 'Update project',
@@ -26,7 +34,9 @@ test('project updates paginate', function (): void {
         ->assertInertia(fn ($page) => $page
             ->where('updatesPagination.current_page', 2)
             ->where('updatesPagination.total', 21)
-            ->has('updates', 1));
+            ->has('updates', 1)
+            ->where('updates.0.author.avatar', '/storage/avatars/owner.jpg')
+            ->where('updates.0.mentioned_users.0.avatar', '/storage/avatars/member.jpg'));
 });
 
 test('project and workspace activity paginate', function (): void {
