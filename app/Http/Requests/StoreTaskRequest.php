@@ -35,6 +35,8 @@ class StoreTaskRequest extends FormRequest
             'milestone_id' => ['nullable', 'ulid', 'exists:milestones,id'],
             'module_id' => ['nullable', 'ulid', 'exists:modules,id'],
             'release_id' => ['nullable', 'ulid', 'exists:releases,id'],
+            'mentioned_user_ids' => ['nullable', 'array'],
+            'mentioned_user_ids.*' => ['integer', 'distinct', 'exists:users,id'],
         ];
     }
 
@@ -60,6 +62,11 @@ class StoreTaskRequest extends FormRequest
                 if ($field === 'requester_id' && ! $membership) {
                     $validator->errors()->add($field, 'Pemohon harus menjadi anggota Project.');
                 }
+            }
+
+            $mentionedUserIds = collect($this->input('mentioned_user_ids', []))->map(fn (mixed $id): int => (int) $id);
+            if ($mentionedUserIds->isNotEmpty() && $project->memberships()->whereIn('user_id', $mentionedUserIds)->count() !== $mentionedUserIds->count()) {
+                $validator->errors()->add('mentioned_user_ids', 'Orang yang ditandai harus menjadi anggota Project.');
             }
 
             $milestoneId = $this->input('milestone_id');

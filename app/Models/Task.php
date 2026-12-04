@@ -100,6 +100,12 @@ class Task extends Model
         return $this->belongsToMany(Label::class, 'label_task');
     }
 
+    /** @return BelongsToMany<User, $this> */
+    public function mentionedUsers(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'task_mentions');
+    }
+
     /** @return HasMany<Comment, $this> */
     public function comments(): HasMany
     {

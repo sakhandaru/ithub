@@ -8,6 +8,8 @@ use App\Enums\TaskStatus;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
+use App\Notifications\TaskNotification;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
 final class CreateTask
@@ -18,6 +20,8 @@ final class CreateTask
     public function handle(User $creator, Project $project, array $attributes): Task
     {
         return DB::transaction(function () use ($creator, $project, $attributes): Task {
+            $mentionedUserIds = $attributes['mentioned_user_ids'] ?? [];
+            $attributes = Arr::except($attributes, ['mentioned_user_ids']);
             $lockedProject = Project::query()->whereKey($project->getKey())->lockForUpdate()->firstOrFail();
             $lockedProject->loadMissing('unit');
             $number = max($lockedProject->next_task_number, ($lockedProject->tasks()->max('number') ?? 0) + 1);
@@ -42,11 +46,20 @@ final class CreateTask
                     'identifier' => $task->identifier,
                     'title' => $task->title,
                     'status' => $task->status->value,
+                    'mentioned_user_ids' => $mentionedUserIds,
                 ],
             );
             $this->recordActivity->handle($task, 'task.created', $creator, $lockedProject->workspace, 'Task dibuat.', ['identifier' => $task->identifier]);
 
-            return $task->load(['project', 'assignee', 'requester', 'creator']);
+            $task->mentionedUsers()->sync($mentionedUserIds);
+            $task->mentionedUsers()->get()->reject(fn (User $user): bool => $user->is($creator))->each(fn (User $user): mixed => $user->notify(new TaskNotification(
+                'mention',
+                'Anda ditandai pada Task',
+                $task->identifier.' · '.$task->title.' oleh '.$creator->name,
+                route('workspaces.projects.tasks.show', [$lockedProject->workspace, $lockedProject, $task]),
+            )));
+
+            return $task->load(['project', 'assignee', 'requester', 'creator', 'mentionedUsers:id,name']);
         });
     }
 }

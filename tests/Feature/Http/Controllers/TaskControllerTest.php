@@ -6,6 +6,63 @@ use App\Actions\Workspaces\CreateWorkspace;
 use App\Models\SavedView;
 use App\Models\Task;
 use App\Models\User;
+use App\Notifications\TaskNotification;
+use Illuminate\Support\Facades\Notification;
+
+test('project members can be tagged when creating and updating a task', function () {
+    Notification::fake();
+
+    $owner = User::factory()->create();
+    $taggedMember = User::factory()->create();
+    $workspace = app(CreateWorkspace::class)->handle($owner, 'Engineering', 'Asia/Jakarta');
+    $workspace->memberships()->create(['user_id' => $taggedMember->id, 'role' => 'member', 'invited_by_id' => $owner->id, 'joined_at' => now()]);
+    $project = app(CreateProject::class)->handle($owner, $workspace, [
+        'name' => 'Portal Internal', 'identifier' => 'PORTAL', 'unit_id' => $workspace->units->first()->id,
+        'visibility' => 'workspace', 'status' => 'active',
+    ]);
+    $project->memberships()->create(['user_id' => $taggedMember->id, 'role' => 'contributor', 'joined_at' => now()]);
+
+    $this->actingAs($owner)
+        ->post(route('workspaces.projects.tasks.store', [$workspace, $project]), [
+            'title' => 'Siapkan rilis',
+            'mentioned_user_ids' => [$taggedMember->id],
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $task = Task::query()->where('title', 'Siapkan rilis')->firstOrFail();
+    expect($task->mentionedUsers()->whereKey($taggedMember->id)->exists())->toBeTrue();
+    Notification::assertSentTo($taggedMember, TaskNotification::class);
+
+    $this->actingAs($owner)
+        ->patch(route('workspaces.projects.tasks.update', [$workspace, $project, $task]), [
+            'mentioned_user_ids_present' => '1',
+            'mentioned_user_ids' => [],
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    expect($task->fresh()->mentionedUsers()->exists())->toBeFalse();
+});
+
+test('a task cannot tag someone who is not a project member', function () {
+    $owner = User::factory()->create();
+    $outsider = User::factory()->create();
+    $workspace = app(CreateWorkspace::class)->handle($owner, 'Engineering', 'Asia/Jakarta');
+    $project = app(CreateProject::class)->handle($owner, $workspace, [
+        'name' => 'Portal Internal', 'identifier' => 'PORTAL', 'unit_id' => $workspace->units->first()->id,
+        'visibility' => 'workspace', 'status' => 'active',
+    ]);
+
+    $this->actingAs($owner)
+        ->post(route('workspaces.projects.tasks.store', [$workspace, $project]), [
+            'title' => 'Task invalid',
+            'mentioned_user_ids' => [$outsider->id],
+        ])
+        ->assertSessionHasErrors('mentioned_user_ids');
+
+    expect(Task::query()->where('title', 'Task invalid')->exists())->toBeFalse();
+});
 
 test('a contributor can create and transition a task through project routes', function () {
     $owner = User::factory()->create();

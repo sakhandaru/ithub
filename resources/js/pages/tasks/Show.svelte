@@ -55,11 +55,12 @@
     type Release = { id: string; name: string; status: string; target_date: string | null };
     type Blocker = { id: string; type: string; description: string; help_needed: string | null; waiting_on: string | null; target_date: string | null; status: string; opened_at: string | null; resolved_at: string | null; resolution_note: string | null; owner: Person | null };
 
-    let { workspace, project, task, members, priorities, comments, attachments, activities, milestones, modules, releases, relations, relatedTasks, blockers = [], canUpdate, canAssign, canComment, canAttach, canManageStructure, embedded = false }: {
-        workspace: { id: string; name: string }; project: { id: string; name: string; identifier: string; archived_at: string | null }; task: Task; members: Person[]; statuses: Option[]; transitionStatuses: Option[]; priorities: Option[]; comments: CommentItem[]; attachments: AttachmentItem[]; activities: ActivityItem[]; milestones: Milestone[]; modules: Module[]; releases: Release[]; relations: Relation[]; relatedTasks: RelatedTask[]; canUpdate: boolean; canTransition: boolean; canAssign: boolean; canComment: boolean; canAttach: boolean; canManageStructure: boolean; embedded?: boolean;
+    let { workspace, project, task, members, taggableMembers, mentionedUsers, priorities, comments, attachments, activities, milestones, modules, releases, relations, relatedTasks, blockers = [], canUpdate, canAssign, canComment, canAttach, canManageStructure, embedded = false }: {
+        workspace: { id: string; name: string }; project: { id: string; name: string; identifier: string; archived_at: string | null }; task: Task; members: Person[]; taggableMembers: Person[]; mentionedUsers: Person[]; statuses: Option[]; transitionStatuses: Option[]; priorities: Option[]; comments: CommentItem[]; attachments: AttachmentItem[]; activities: ActivityItem[]; milestones: Milestone[]; modules: Module[]; releases: Release[]; relations: Relation[]; relatedTasks: RelatedTask[]; canUpdate: boolean; canTransition: boolean; canAssign: boolean; canComment: boolean; canAttach: boolean; canManageStructure: boolean; embedded?: boolean;
         blockers?: Blocker[];
     } = $props();
     let editing = $state(false);
+    let selectedMentionIds = $state<string[]>([]);
     let relationType = $state('related');
     let relationSearch = $state('');
     let relationTaskId = $state('');
@@ -69,6 +70,10 @@
     let selectedFileName = $state('');
     const workspaceTimezone = $derived(page.props.workspaceContext?.active?.timezone);
     const filteredRelatedTasks = $derived(relatedTasks.filter((relatedTask) => `${relatedTask.identifier} ${relatedTask.title}`.toLowerCase().includes(relationSearch.trim().toLowerCase())).slice(0, 8));
+
+    $effect(() => {
+        selectedMentionIds = mentionedUsers.map((member) => String(member.id));
+    });
 
     function formatSize(size: number): string {
         if (size < 1024) return `${size} B`;
@@ -134,6 +139,19 @@
             {:else}
                 <p class="mt-3 whitespace-pre-wrap text-sm leading-6 text-foreground/80">{task.description ?? 'Belum ada deskripsi.'}</p>
                 <div class="mt-5"><p class="text-xs font-medium text-muted-foreground">Hasil yang diharapkan</p><p class="mt-1 whitespace-pre-wrap text-sm leading-6 text-foreground/80">{task.expected_outcome ?? 'Belum ditentukan.'}</p></div>
+            {/if}
+        </section>
+
+        <section class="border-b border-border/70 py-4" aria-labelledby="mentioned-users-heading">
+            <h2 id="mentioned-users-heading" class="text-sm font-semibold">Ditandai</h2>
+            {#if mentionedUsers.length > 0}<div class="mt-2 flex flex-wrap gap-2">{#each mentionedUsers as member (member.id)}<span class="rounded-full bg-muted px-2.5 py-1 text-xs">{member.name}</span>{/each}</div>{:else}<p class="mt-1 text-sm text-muted-foreground">Belum ada anggota yang ditandai.</p>{/if}
+            {#if canUpdate}
+                <Form {...TaskController.update.form({ workspace: workspace.id, project: project.id, task: task.id })} class="mt-3 grid gap-2" onSuccess={() => {}}>
+                    <input type="hidden" name="mentioned_user_ids_present" value="1" />
+                    {#each taggableMembers as member (member.id)}<label class="flex min-h-9 items-center gap-2 rounded-md px-2 text-sm hover:bg-muted/40"><input type="checkbox" checked={selectedMentionIds.includes(String(member.id))} onchange={() => { const id = String(member.id); selectedMentionIds = selectedMentionIds.includes(id) ? selectedMentionIds.filter((selectedId) => selectedId !== id) : [...selectedMentionIds, id]; }} class="size-4 rounded border-input text-primary focus:ring-ring" /><span>{member.name}</span></label>{/each}
+                    {#each selectedMentionIds as memberId (memberId)}<input type="hidden" name="mentioned_user_ids[]" value={memberId} />{/each}
+                    <div class="flex justify-end"><Button type="submit" size="sm">Simpan orang yang ditandai</Button></div>
+                </Form>
             {/if}
         </section>
 

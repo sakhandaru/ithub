@@ -150,6 +150,7 @@ class TaskController extends Controller
             'priorities' => collect(TaskPriority::cases())->map(fn (TaskPriority $item): array => ['value' => $item->value, 'label' => $item->label()]),
             'efforts' => collect(TaskEffort::cases())->map(fn (TaskEffort $item): array => ['value' => $item->value, 'label' => $item->label(), 'points' => $item->points()]),
             'filterMembers' => $project->memberships()->with('user:id,name,avatar')->whereIn('role', [ProjectRole::ProjectAdmin->value, ProjectRole::Contributor->value])->get()->map(fn ($membership): array => ['id' => $membership->user->id, 'name' => $membership->user->name, 'avatar' => $membership->user->avatar])->values(),
+            'projectMembers' => $project->memberships()->with('user:id,name,avatar')->get()->map(fn ($membership): array => ['id' => $membership->user->id, 'name' => $membership->user->name, 'avatar' => $membership->user->avatar])->values(),
             'filterMilestones' => $project->milestones()->orderBy('name')->get(['id', 'name']),
             'filterModules' => $project->modules()->orderBy('name')->get(['id', 'name']),
             'filterReleases' => $project->releases()->orderByDesc('target_date')->orderBy('name')->get(['id', 'name']),
@@ -309,7 +310,7 @@ class TaskController extends Controller
     /** @return array<string, mixed> */
     private function taskDetailProps(Request $request, Workspace $workspace, Project $project, Task $task, TransitionTask $transitionTask): array
     {
-        $task->load(['assignee:id,name,email,avatar', 'requester:id,name,email,avatar', 'creator:id,name,email,avatar', 'milestone', 'module', 'release', 'relations.relatedTask', 'blockers.owner:id,name,email,avatar']);
+        $task->load(['assignee:id,name,email,avatar', 'requester:id,name,email,avatar', 'creator:id,name,email,avatar', 'mentionedUsers:id,name,email,avatar', 'milestone', 'module', 'release', 'relations.relatedTask', 'blockers.owner:id,name,email,avatar']);
         $members = $project->memberships()
             ->with('user:id,name,email')
             ->whereIn('role', [ProjectRole::ProjectAdmin->value, ProjectRole::Contributor->value])
@@ -352,6 +353,8 @@ class TaskController extends Controller
                 'actor' => $activity->actor?->only(['id', 'name', 'avatar']),
             ])->values(),
             'members' => $members,
+            'taggableMembers' => $project->memberships()->with('user:id,name,email,avatar')->get()->map(fn ($membership): array => ['id' => $membership->user->id, 'name' => $membership->user->name, 'email' => $membership->user->email, 'avatar' => $membership->user->avatar])->values(),
+            'mentionedUsers' => $task->mentionedUsers->map(fn ($user): array => ['id' => $user->id, 'name' => $user->name, 'email' => $user->email, 'avatar' => $user->avatar])->values(),
             'statuses' => collect(TaskStatus::cases())->map(fn (TaskStatus $item): array => ['value' => $item->value, 'label' => $item->label()]),
             'transitionStatuses' => collect($transitionTask->allowedStatuses(TaskStatus::from((string) $task->getRawOriginal('status'))))->map(fn (TaskStatus $item): array => ['value' => $item->value, 'label' => $item->label()])->values(),
             'priorities' => collect(TaskPriority::cases())->map(fn (TaskPriority $item): array => ['value' => $item->value, 'label' => $item->label()]),

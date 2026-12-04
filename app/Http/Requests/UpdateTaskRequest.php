@@ -9,6 +9,13 @@ use Illuminate\Validation\Validator;
 
 class UpdateTaskRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        if ($this->boolean('mentioned_user_ids_present') && ! $this->has('mentioned_user_ids')) {
+            $this->merge(['mentioned_user_ids' => []]);
+        }
+    }
+
     public function authorize(): bool
     {
         $task = $this->route('task');
@@ -31,6 +38,8 @@ class UpdateTaskRequest extends FormRequest
             'milestone_id' => ['sometimes', 'nullable', 'ulid', 'exists:milestones,id'],
             'module_id' => ['sometimes', 'nullable', 'ulid', 'exists:modules,id'],
             'release_id' => ['sometimes', 'nullable', 'ulid', 'exists:releases,id'],
+            'mentioned_user_ids' => ['sometimes', 'array'],
+            'mentioned_user_ids.*' => ['integer', 'distinct', 'exists:users,id'],
         ];
     }
 
@@ -41,6 +50,13 @@ class UpdateTaskRequest extends FormRequest
             $task = $this->route('task');
             if (! $task instanceof Task) {
                 return;
+            }
+
+            if ($this->has('mentioned_user_ids')) {
+                $mentionedUserIds = collect($this->input('mentioned_user_ids', []))->map(fn (mixed $id): int => (int) $id);
+                if ($task->project->memberships()->whereIn('user_id', $mentionedUserIds)->count() !== $mentionedUserIds->count()) {
+                    $validator->errors()->add('mentioned_user_ids', 'Orang yang ditandai harus menjadi anggota Project.');
+                }
             }
 
             if ($this->has('requester_id') && ! $task->project->memberships()->where('user_id', $this->integer('requester_id'))->exists()) {
