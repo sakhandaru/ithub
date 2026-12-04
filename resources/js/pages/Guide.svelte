@@ -29,32 +29,33 @@
 
 <AppHead title="Panduan Penggunaan" />
 
-<div class="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
-    <PageHeader title="Panduan Penggunaan" description="Panduan kerja harian ithub untuk anggota Unit, Project Lead, Project Admin, Contributor, Commenter, Viewer, dan Auditor." variant="content" />
+<div class="mx-auto flex min-w-0 w-full max-w-7xl flex-col gap-5 px-4 py-5 sm:px-6 lg:px-8">
+    <PageHeader breadcrumbs={[{ label: 'Panduan Penggunaan', icon: 'none' }]} />
+    <p class="max-w-3xl text-sm leading-6 text-muted-foreground">Panduan kerja harian ithub untuk anggota Unit, Project Lead, Project Admin, Contributor, Commenter, Viewer, dan Auditor.</p>
 
-    <nav class="mt-5 flex flex-wrap gap-2" aria-label="Daftar isi panduan">
+    <nav class="flex flex-wrap gap-2" aria-label="Daftar isi panduan">
         {#each sections as section (section.id)}
-            <a href={`#${section.id}`} class="inline-flex min-h-9 items-center rounded-md border border-border/70 px-3 text-sm text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{section.title}</a>
+            <a href={`#${section.id}`} class="inline-flex min-h-11 items-center rounded-md border border-border/70 bg-card px-3 text-sm text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{section.title}</a>
         {/each}
-        <a href="#faq" class="inline-flex min-h-9 items-center rounded-md border border-border/70 px-3 text-sm text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">FAQ</a>
+        <a href="#faq" class="inline-flex min-h-11 items-center rounded-md border border-border/70 bg-card px-3 text-sm text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">FAQ</a>
     </nav>
 
-    <div class="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_16rem]">
-        <main class="grid gap-4">
+    <div class="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8">
+        <main class="min-w-0 divide-y divide-border/70">
             {#each sections as section (section.id)}
-                <section id={section.id} class="scroll-mt-6 rounded-xl border border-border/70 bg-card p-5 sm:p-6">
-                    <h2 class="text-base font-semibold tracking-tight">{section.title}</h2>
+                <section id={section.id} class="scroll-mt-6 py-5 first:pt-0">
+                    <h2 class="text-sm font-semibold">{section.title}</h2>
                     <p class="mt-2 text-sm leading-7 text-muted-foreground">{section.intro}</p>
                     <ol class="mt-4 grid gap-2.5 pl-5 text-sm leading-6 text-muted-foreground marker:font-medium marker:text-foreground">
                         {#each section.steps as step, index (index)}<li class="pl-1">{step}</li>{/each}
                     </ol>
-                    <p class="mt-4 rounded-md bg-muted/40 px-3 py-2.5 text-sm leading-6 text-foreground/80"><span class="font-medium">Catatan:</span> {section.note}</p>
+                    <p class="mt-4 border-l-2 border-border pl-3 text-sm leading-6 text-muted-foreground"><span class="font-medium text-foreground">Catatan:</span> {section.note}</p>
                 </section>
             {/each}
         </main>
 
-        <aside id="faq" class="scroll-mt-6 h-fit rounded-xl border border-border/70 bg-card p-5 lg:sticky lg:top-5">
-            <h2 class="text-base font-semibold tracking-tight">FAQ</h2>
+        <aside id="faq" class="scroll-mt-6 h-fit rounded-lg border border-border/70 bg-card p-4 sm:p-5">
+            <h2 class="text-sm font-semibold">FAQ</h2>
             <div class="mt-3 divide-y divide-border/70">
                 {#each faqs as faq (faq.question)}
                     <details class="group py-3 first:pt-0 last:pb-0">

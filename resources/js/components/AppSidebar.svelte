@@ -76,6 +76,7 @@
     const isSettings = $derived(url.currentUrl.startsWith('/settings') || isAdminManagement || isWorkspaceSettings);
     const isAccountSettings = $derived(url.currentUrl.startsWith('/settings'));
     const isGuideActive = $derived(url.currentUrl.startsWith('/guide'));
+    const isWorkActive = $derived(!isSettings && !isGuideActive);
     const isAdmin = $derived(page.props.auth?.user?.system_role === 'admin');
     const isDashboardActive = $derived(url.isCurrentUrl(dashboard(), url.currentUrl) && !isSettings);
     const isUnitDashboardActive = $derived(url.currentUrl.startsWith('/units/') && url.currentUrl.endsWith('/dashboard'));
@@ -185,15 +186,13 @@
             <div class="flex w-full flex-1 flex-col items-center gap-1">
                 <Link
                     href={toUrl(dashboard())}
-                    class="relative flex size-10 items-center justify-center rounded-md hover:bg-sidebar-accent/50 focus-visible:ring-2 focus-visible:ring-sidebar-ring {isSettings
-                        ? 'text-muted-foreground'
-                        : 'text-sidebar-foreground'}"
+                    class="relative flex size-10 items-center justify-center rounded-md hover:bg-sidebar-accent/50 focus-visible:ring-2 focus-visible:ring-sidebar-ring {isWorkActive ? 'text-sidebar-foreground' : 'text-muted-foreground'}"
                     aria-label="Pekerjaan"
-                    aria-current={!isSettings ? 'page' : undefined}
+                    aria-current={isWorkActive ? 'page' : undefined}
                     title="Pekerjaan"
                     onclick={closeMobileNavigation}
                 >
-                    {#if !isSettings}
+                    {#if isWorkActive}
                         <span
                             class="absolute inset-y-2 left-0 w-0.5 rounded-r bg-sidebar-primary"
                             aria-hidden="true"
@@ -252,7 +251,7 @@
                 </Link>
             </div>
 
-            {#if $sidebarState === 'collapsed' && !isSettings}
+            {#if $sidebarState === 'collapsed' && !isSettings && !isGuideActive}
                 <div class="w-full border-t border-sidebar-border/70 pt-2">
                     <SidebarQuickActions compact onNavigate={closeMobileNavigation} onCreateTask={openCreateTask} />
                 </div>
@@ -261,6 +260,7 @@
         </nav>
 
         <div class="flex min-h-0 min-w-0 flex-1 overflow-hidden md:mt-0 md:mr-3 md:mb-3 md:ml-0 md:rounded-xl md:border md:border-border/80 md:bg-card md:shadow-sm">
+            {#if !isGuideActive}
             <Sidebar
                 collapsible="icon"
                 variant="sidebar"
@@ -425,6 +425,7 @@
 
         </div>
             </Sidebar>
+            {/if}
             <div class="relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
                 {@render children?.()}
             </div>
