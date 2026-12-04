@@ -50,6 +50,13 @@
     const handleSubmit = (event: SubmitEvent) => {
         event.preventDefault();
 
+        const form = event.currentTarget;
+        if (!(form instanceof HTMLFormElement)) {
+            return;
+        }
+
+        confirmationForm.password = String(new FormData(form).get('password') ?? '');
+
         if (!name.trim()) {
             return;
         }
@@ -103,6 +110,7 @@
             <Label for="passkey-confirm-password">Kata sandi saat ini</Label>
             <PasswordInput
                 id="passkey-confirm-password"
+                name="password"
                 bind:value={confirmationForm.password}
                 autocomplete="current-password"
                 required
@@ -118,7 +126,7 @@
         <div class="flex gap-2">
             <Button
                 type="submit"
-                disabled={confirmationForm.processing || passkeyRegister.isLoading || !name.trim() || !confirmationForm.password}
+                disabled={confirmationForm.processing || passkeyRegister.isLoading || !name.trim()}
             >
                 {confirmationForm.processing
                     ? 'Memeriksa kata sandi...'
