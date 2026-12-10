@@ -11,12 +11,14 @@
     import Calendar from 'carbon-icons-svelte/lib/Calendar.svelte';
     import ChevronDown from 'carbon-icons-svelte/lib/ChevronDown.svelte';
     import CircleAlert from 'carbon-icons-svelte/lib/WarningAlt.svelte';
+    import Chat from 'carbon-icons-svelte/lib/Chat.svelte';
     import CircleDashed from 'carbon-icons-svelte/lib/CircleDash.svelte';
     import Flag from 'carbon-icons-svelte/lib/Flag.svelte';
     import Grid from 'carbon-icons-svelte/lib/Grid.svelte';
     import LinkIcon from 'carbon-icons-svelte/lib/Link.svelte';
     import Plus from 'carbon-icons-svelte/lib/Add.svelte';
     import TrashCan from 'carbon-icons-svelte/lib/TrashCan.svelte';
+    import TextAlignLeft from 'carbon-icons-svelte/lib/TextAlignLeft.svelte';
     import ProjectController from '@/actions/App/Http/Controllers/ProjectController';
     import TaskController from '@/actions/App/Http/Controllers/TaskController';
     import CommentController from '@/actions/App/Http/Controllers/CommentController';
@@ -139,7 +141,7 @@
 
     <main class="grid w-full min-w-0 max-w-full gap-3 px-5 sm:px-7">
         <section class="min-w-0 border-b border-border/70 py-4" aria-labelledby="description-heading">
-            <h2 id="description-heading" class="text-sm font-semibold">Deskripsi</h2>
+            <h2 id="description-heading" class="flex items-center gap-2 text-sm font-semibold"><TextAlignLeft class="size-4 text-muted-foreground" aria-hidden="true" />Deskripsi</h2>
             {#if canUpdate}
                 <Form {...TaskController.update.form({ workspace: workspace.id, project: project.id, task: task.id })} class="mt-2 grid gap-3">
                     {#snippet children({ errors, processing })}
@@ -178,7 +180,7 @@
         </details>
 
         <section class="py-5" aria-labelledby="comments-heading">
-            <div class="flex items-center justify-between gap-3"><h2 id="comments-heading" class="text-sm font-semibold">Komentar</h2><span class="text-xs text-muted-foreground">{comments.length}</span></div>
+            <div class="flex items-center justify-between gap-3"><h2 id="comments-heading" class="flex items-center gap-2 text-sm font-semibold"><Chat class="size-4 text-muted-foreground" aria-hidden="true" />Komentar</h2><span class="text-xs text-muted-foreground">{comments.length}</span></div>
             {#if canComment}<Form {...CommentController.store.form({ workspace: workspace.id, project: project.id, task: task.id })} class="mt-3"><textarea name="body" rows={3} maxlength={10000} placeholder="Tulis komentar..." class="w-full resize-y rounded-md border border-input bg-muted/20 px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"></textarea><div class="mt-2 flex justify-end"><Button type="submit" size="sm">Kirim komentar</Button></div></Form>{/if}
             {#if comments.length > 0}<div class="mt-5 divide-y divide-border/60 border-t border-border/70">{#each comments as comment (comment.id)}<article class="group flex gap-3 py-4"><PersonChip user={comment.user} size="size-6" class="shrink-0 self-start" emptyLabel="Pengguna" /><div class="min-w-0 flex-1"><div class="flex items-center justify-between gap-3"><div class="flex min-w-0 items-center gap-2"><span class="shrink-0 text-xs text-muted-foreground">{formatDateTime(comment.created_at, workspaceTimezone)}</span></div>{#if comment.can_delete}<Form {...CommentController.destroy.form({ workspace: workspace.id, project: project.id, task: task.id, comment: comment.id })}><Button type="submit" variant="ghost" size="sm" class="h-7 px-2 text-xs text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100">Hapus</Button></Form>{/if}</div><p class="mt-1 whitespace-pre-wrap text-sm leading-6 text-foreground/80">{comment.body}</p></div></article>{/each}</div>{:else}<p class="mt-4 text-sm text-muted-foreground">Belum ada komentar.</p>{/if}
         </section>
