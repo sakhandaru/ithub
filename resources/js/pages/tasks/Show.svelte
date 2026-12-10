@@ -9,6 +9,7 @@
 <script lang="ts">
     import { Form, Link, page } from '@inertiajs/svelte';
     import Calendar from 'carbon-icons-svelte/lib/Calendar.svelte';
+    import Download from 'carbon-icons-svelte/lib/Download.svelte';
     import ChevronDown from 'carbon-icons-svelte/lib/ChevronDown.svelte';
     import CircleAlert from 'carbon-icons-svelte/lib/WarningAlt.svelte';
     import CircleDashed from 'carbon-icons-svelte/lib/CircleDash.svelte';
@@ -16,7 +17,6 @@
     import Grid from 'carbon-icons-svelte/lib/Grid.svelte';
     import LinkIcon from 'carbon-icons-svelte/lib/Link.svelte';
     import Plus from 'carbon-icons-svelte/lib/Add.svelte';
-    import Download from 'carbon-icons-svelte/lib/Download.svelte';
     import TrashCan from 'carbon-icons-svelte/lib/TrashCan.svelte';
     import ProjectController from '@/actions/App/Http/Controllers/ProjectController';
     import TaskController from '@/actions/App/Http/Controllers/TaskController';
@@ -29,6 +29,7 @@
     import PageHeader from '@/components/PageHeader.svelte';
     import PersonChip from '@/components/PersonChip.svelte';
     import TaskRichText from '@/components/TaskRichText.svelte';
+    import TaskAttachmentPreview from '@/components/TaskAttachmentPreview.svelte';
     import UserAvatar from '@/components/UserAvatar.svelte';
     import { Badge } from '@/components/ui/badge';
     import { Button } from '@/components/ui/button';
@@ -65,7 +66,7 @@
     const richTextAttachments = $derived(attachments.map((attachment) => ({
         ...attachment,
         download_url: toUrl(AttachmentController.download({ workspace: workspace.id, project: project.id, task: task.id, attachment: attachment.id })),
-        preview_url: attachment.mime_type.startsWith('image/') ? toUrl(AttachmentController.preview({ workspace: workspace.id, project: project.id, task: task.id, attachment: attachment.id })) : null,
+        preview_url: attachment.mime_type.startsWith('image/') || attachment.mime_type === 'application/pdf' ? toUrl(AttachmentController.preview({ workspace: workspace.id, project: project.id, task: task.id, attachment: attachment.id })) : null,
     })));
 
     function statusColor(status: string): string {
@@ -149,6 +150,7 @@
                 <TaskRichText value={task.description ?? ''} mentionedUsers={mentionedUsers} readonly />
                 {#if canAttach && !canUpdate}<Form {...AttachmentController.store.form({ workspace: workspace.id, project: project.id, task: task.id })} class="mt-3" enctype="multipart/form-data"><label class="flex min-h-10 cursor-pointer items-center rounded-md border border-dashed border-border/80 px-3 text-xs text-muted-foreground hover:bg-muted/30">Pilih file untuk dilampirkan<Input name="file" type="file" class="sr-only" onchange={(event) => event.currentTarget.form?.requestSubmit()} /></label></Form>{/if}
             {/if}
+            {#if richTextAttachments.length > 0}<div class="mt-3 grid min-w-0 gap-3 sm:grid-cols-2">{#each richTextAttachments as attachment (attachment.id)}<TaskAttachmentPreview {attachment} />{/each}</div>{/if}
             {#if attachments.length > 0}
                 <details class="mt-4 border-t border-border/70 pt-3">
                     <summary class="cursor-pointer text-xs font-medium">Kelola file terlampir ({attachments.length})</summary>

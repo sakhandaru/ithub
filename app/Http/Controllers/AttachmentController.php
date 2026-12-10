@@ -30,7 +30,9 @@ class AttachmentController extends Controller
                 'mime_type' => $attachment->mime_type,
                 'size' => $attachment->size,
                 'download_url' => route('workspaces.projects.tasks.attachments.download', $parameters, false),
-                'preview_url' => str_starts_with($attachment->mime_type, 'image/') ? route('workspaces.projects.tasks.attachments.preview', $parameters, false) : null,
+                'preview_url' => str_starts_with($attachment->mime_type, 'image/') || $attachment->mime_type === 'application/pdf'
+                    ? route('workspaces.projects.tasks.attachments.preview', $parameters, false)
+                    : null,
             ]], 201);
         }
 
@@ -42,7 +44,7 @@ class AttachmentController extends Controller
     public function preview(Workspace $workspace, Project $project, Task $task, Attachment $attachment): StreamedResponse
     {
         Gate::authorize('view', $attachment);
-        abort_unless(in_array($attachment->mime_type, ['image/jpeg', 'image/png', 'image/webp'], true), 404);
+        abort_unless(in_array($attachment->mime_type, ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'], true), 404);
         abort_unless(Storage::disk($attachment->disk)->exists($attachment->path), 404);
 
         return Storage::disk($attachment->disk)->response($attachment->path, $attachment->original_name, [
