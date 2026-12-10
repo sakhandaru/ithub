@@ -6,6 +6,7 @@ use App\Models\Task;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class StoreTaskBlockerRequest extends FormRequest
 {
@@ -34,5 +35,22 @@ class StoreTaskBlockerRequest extends FormRequest
             'owner_id' => ['nullable', 'integer', 'exists:users,id'],
             'target_date' => ['nullable', 'date'],
         ];
+    }
+
+    /** @return array<int, \Closure(Validator): void> */
+    public function after(): array
+    {
+        return [function (Validator $validator): void {
+            $task = $this->route('task');
+            $ownerId = $this->input('owner_id');
+
+            if (! $task instanceof Task || $ownerId === null || $ownerId === '' || $validator->errors()->has('owner_id')) {
+                return;
+            }
+
+            if (! $task->project->memberships()->where('user_id', (int) $ownerId)->exists()) {
+                $validator->errors()->add('owner_id', 'Penanggung jawab harus menjadi anggota Project.');
+            }
+        }];
     }
 }
