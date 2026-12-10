@@ -3,22 +3,33 @@
     import { Editor, Mark, Node, type JSONContent } from '@tiptap/core';
     import StarterKit from '@tiptap/starter-kit';
     import Placeholder from '@tiptap/extension-placeholder';
+    import Add from 'carbon-icons-svelte/lib/Add.svelte';
+    import Code from 'carbon-icons-svelte/lib/Code.svelte';
+    import FaceSatisfied from 'carbon-icons-svelte/lib/FaceSatisfied.svelte';
+    import ListBulleted from 'carbon-icons-svelte/lib/ListBulleted.svelte';
+    import ListNumbered from 'carbon-icons-svelte/lib/ListNumbered.svelte';
+    import Quotes from 'carbon-icons-svelte/lib/Quotes.svelte';
+    import Send from 'carbon-icons-svelte/lib/Send.svelte';
+    import TextBold from 'carbon-icons-svelte/lib/TextBold.svelte';
+    import TextItalic from 'carbon-icons-svelte/lib/TextItalic.svelte';
+    import TextUnderline from 'carbon-icons-svelte/lib/TextUnderline.svelte';
+    import TrashCan from 'carbon-icons-svelte/lib/TrashCan.svelte';
     import { Button } from '@/components/ui/button';
-import UserAvatar from '@/components/UserAvatar.svelte';
+    import UserAvatar from '@/components/UserAvatar.svelte';
 
     type Member = { id: number; name: string; email: string; avatar?: string | null };
     type Attachment = { id: string; original_name: string; mime_type: string; size: number; download_url: string; preview_url: string | null };
-    let { value = '', mentionedUsers = [], members = [], readonly = false, uploadFile, onUploadStateChange }: {
+    let { value = '', mentionedUsers = [], members = [], readonly = false, saving = false, uploadFile }: {
         value?: string;
         mentionedUsers?: Member[];
         members?: Member[];
         readonly?: boolean;
+        saving?: boolean;
         uploadFile?: (file: File) => Promise<Attachment>;
-        onUploadStateChange?: (uploading: boolean) => void;
     } = $props();
 
-    let element: HTMLDivElement;
-    let mentionContainer: HTMLDivElement;
+    let element = $state<HTMLDivElement>();
+    let mentionContainer = $state<HTMLDivElement>();
     let editor: Editor | null = null;
     let serialized = $state('');
     let selectedMentionIds = $state<string[]>([]);
@@ -32,6 +43,27 @@ import UserAvatar from '@/components/UserAvatar.svelte';
     const filteredMembers = $derived(members.filter((member) => `${member.name} ${member.email}`.toLowerCase().includes(mentionQuery.toLowerCase())).slice(0, 8));
     let uploading = $state(false);
     let uploadError = $state('');
+    let selectionVersion = $state(0);
+
+    function isActive(name: string): boolean {
+        selectionVersion;
+
+        return editor?.isActive(name) ?? false;
+    }
+
+    function setBlock(value: string): void {
+        if (value === 'paragraph') {
+            editor?.chain().focus().setParagraph().run();
+        } else {
+            editor?.chain().focus().setHeading({ level: Number(value) as 1 | 2 | 3 }).run();
+        }
+    }
+
+    function clearContent(): void {
+        if (editor?.isEmpty || !window.confirm('Kosongkan deskripsi Task?')) return;
+        selectedMentionIds = [];
+        editor?.commands.clearContent();
+    }
 
     const TaskMention = Mark.create({
         name: 'taskMention',
@@ -105,7 +137,6 @@ import UserAvatar from '@/components/UserAvatar.svelte';
     async function insertFiles(files: File[]): Promise<void> {
         if (!uploadFile || files.length === 0) return;
         uploading = true;
-        onUploadStateChange?.(true);
         uploadError = '';
 
         try {
@@ -120,7 +151,6 @@ import UserAvatar from '@/components/UserAvatar.svelte';
             uploadError = error instanceof Error ? error.message : 'File gagal diunggah.';
         } finally {
             uploading = false;
-            onUploadStateChange?.(false);
         }
     }
 
@@ -155,11 +185,13 @@ import UserAvatar from '@/components/UserAvatar.svelte';
         }).insertContent(' ').run();
         selectedMentionIds = [...new Set([...selectedMentionIds, String(member.id)])];
         mentionMenuOpen = false;
-        element.removeAttribute('aria-activedescendant');
-        element.removeAttribute('aria-autocomplete');
+        element?.removeAttribute('aria-activedescendant');
+        element?.removeAttribute('aria-autocomplete');
     }
 
     function updateMentionMenu(activeEditor: Editor): void {
+        if (!element || !mentionContainer) return;
+
         const selectionAnchor = activeEditor.state.selection.$from;
         const blockStart = selectionAnchor.start();
         const textBeforeCursor = activeEditor.state.doc.textBetween(Math.max(blockStart, selectionAnchor.pos - 80), selectionAnchor.pos, '\n');
@@ -182,9 +214,9 @@ import UserAvatar from '@/components/UserAvatar.svelte';
         mentionMenuTop = cursor.bottom - container.top + 4;
         mentionMenuLeft = Math.max(0, Math.min(cursor.left - container.left, container.width - 288));
         if (filteredMembers.length > 0) {
-            element.setAttribute('aria-activedescendant', `task-mention-option-${filteredMembers[activeMentionIndex].id}`);
+            element?.setAttribute('aria-activedescendant', `task-mention-option-${filteredMembers[activeMentionIndex].id}`);
         } else {
-            element.removeAttribute('aria-activedescendant');
+            element?.removeAttribute('aria-activedescendant');
         }
     }
 
@@ -196,7 +228,7 @@ import UserAvatar from '@/components/UserAvatar.svelte';
             event.preventDefault();
             const direction = event.key === 'ArrowDown' ? 1 : -1;
             activeMentionIndex = (activeMentionIndex + direction + filteredMembers.length) % filteredMembers.length;
-            element.setAttribute('aria-activedescendant', `task-mention-option-${filteredMembers[activeMentionIndex].id}`);
+            element?.setAttribute('aria-activedescendant', `task-mention-option-${filteredMembers[activeMentionIndex].id}`);
 
             return true;
         }
@@ -211,8 +243,8 @@ import UserAvatar from '@/components/UserAvatar.svelte';
         if (event.key === 'Escape') {
             event.preventDefault();
             mentionMenuOpen = false;
-            element.removeAttribute('aria-activedescendant');
-            element.removeAttribute('aria-autocomplete');
+            element?.removeAttribute('aria-activedescendant');
+            element?.removeAttribute('aria-autocomplete');
 
             return true;
         }
@@ -238,7 +270,7 @@ import UserAvatar from '@/components/UserAvatar.svelte';
 
     onMount(() => {
         editor = new Editor({
-            element,
+            element: element!,
             extensions: [StarterKit.configure({ link: { openOnClick: false, autolink: true, linkOnPaste: true } }), Placeholder.configure({ placeholder: 'Tulis deskripsi Task…' }), TaskMention, TaskImage, TaskFile],
             content: initialContent(),
             editable: !readonly,
@@ -246,13 +278,16 @@ import UserAvatar from '@/components/UserAvatar.svelte';
                 attributes: { class: `task-rich-text ${readonly ? '' : 'task-rich-text-editable min-h-36'} px-1 py-3 text-sm leading-6 outline-none` },
                 handlePaste: (_view, event) => handlePaste(event),
                 handleKeyDown: (_view, event) => handleMentionKeydown(event),
-                handleDOMEvents: { blur: () => { mentionMenuOpen = false; element.removeAttribute('aria-activedescendant'); element.removeAttribute('aria-autocomplete'); return false; } },
+                handleDOMEvents: { blur: () => { mentionMenuOpen = false; element?.removeAttribute('aria-activedescendant'); element?.removeAttribute('aria-autocomplete'); return false; } },
             },
             onUpdate: ({ editor: activeEditor }) => {
                 serialized = JSON.stringify(activeEditor.getJSON());
                 updateMentionMenu(activeEditor);
             },
-            onSelectionUpdate: ({ editor: activeEditor }) => updateMentionMenu(activeEditor),
+            onSelectionUpdate: ({ editor: activeEditor }) => {
+                selectionVersion++;
+                updateMentionMenu(activeEditor);
+            },
         });
         serialized = JSON.stringify(editor.getJSON());
         selectedMentionIds = mentionedUsers.map((member) => String(member.id));
@@ -262,24 +297,57 @@ import UserAvatar from '@/components/UserAvatar.svelte';
 </script>
 
 {#if !readonly}
-    <div class="flex flex-wrap items-center gap-1 border-b border-border/70 py-2" role="toolbar" aria-label="Format deskripsi Task">
-        <Button type="button" variant="ghost" size="sm" aria-label="Tebal" title="Tebal" onclick={() => editor?.chain().focus().toggleBold().run()}><strong>B</strong></Button>
-        <Button type="button" variant="ghost" size="sm" aria-label="Miring" title="Miring" onclick={() => editor?.chain().focus().toggleItalic().run()}><em>I</em></Button>
-        <Button type="button" variant="ghost" size="sm" aria-label="Daftar berpoin" title="Daftar berpoin" onclick={() => editor?.chain().focus().toggleBulletList().run()}>• Daftar</Button>
-        <Button type="button" variant="ghost" size="sm" aria-label="Daftar bernomor" title="Daftar bernomor" onclick={() => editor?.chain().focus().toggleOrderedList().run()}>1. Daftar</Button>
-        <Button type="button" variant="ghost" size="sm" aria-label="Tambah tautan" title="Tambah tautan" onclick={addLink}>Tautan</Button>
-        {#if uploadFile}<label class="inline-flex h-8 cursor-pointer items-center rounded-md px-3 text-xs font-medium hover:bg-accent" aria-busy={uploading}>
-            {uploading ? 'Mengunggah…' : 'File / gambar'}
-            <input type="file" accept=".csv,.doc,.docx,.jpeg,.jpg,.pdf,.png,.txt,.webp,.xls,.xlsx" multiple class="sr-only" onchange={(event) => { void insertFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} />
-        </label>{/if}
+    <div class="overflow-hidden rounded-lg border border-border/80 bg-background focus-within:border-ring/70 focus-within:ring-2 focus-within:ring-ring/15">
+        <div class="flex min-w-0 items-center gap-1 overflow-x-auto border-b border-border/70 px-2 py-1.5" role="toolbar" aria-label="Format deskripsi Task">
+            <label class="sr-only" for="task-description-block-style">Gaya teks</label>
+            <select id="task-description-block-style" class="h-8 shrink-0 rounded-md border border-border/70 bg-muted/35 px-2 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring" value="paragraph" onchange={(event) => setBlock(event.currentTarget.value)}>
+                <option value="paragraph">Body 1</option><option value="1">Heading 1</option><option value="2">Heading 2</option><option value="3">Heading 3</option>
+            </select>
+            <span class="mx-1 h-6 w-px shrink-0 bg-border/70" aria-hidden="true"></span>
+            <Button type="button" variant="ghost" size="icon" class={`size-8 shrink-0 ${isActive('bold') ? 'bg-accent text-accent-foreground' : ''}`} aria-label="Tebal" title="Tebal" aria-pressed={isActive('bold')} onclick={() => editor?.chain().focus().toggleBold().run()}><TextBold class="size-4" aria-hidden="true" /></Button>
+            <Button type="button" variant="ghost" size="icon" class={`size-8 shrink-0 ${isActive('italic') ? 'bg-accent text-accent-foreground' : ''}`} aria-label="Miring" title="Miring" aria-pressed={isActive('italic')} onclick={() => editor?.chain().focus().toggleItalic().run()}><TextItalic class="size-4" aria-hidden="true" /></Button>
+            <Button type="button" variant="ghost" size="icon" class={`size-8 shrink-0 ${isActive('underline') ? 'bg-accent text-accent-foreground' : ''}`} aria-label="Garis bawah" title="Garis bawah" aria-pressed={isActive('underline')} onclick={() => editor?.chain().focus().toggleUnderline().run()}><TextUnderline class="size-4" aria-hidden="true" /></Button>
+            <span class="mx-1 h-6 w-px shrink-0 bg-border/70" aria-hidden="true"></span>
+            <Button type="button" variant="ghost" size="icon" class={`size-8 shrink-0 ${isActive('bulletList') ? 'bg-accent text-accent-foreground' : ''}`} aria-label="Daftar berpoin" title="Daftar berpoin" aria-pressed={isActive('bulletList')} onclick={() => editor?.chain().focus().toggleBulletList().run()}><ListBulleted class="size-4" aria-hidden="true" /></Button>
+            <Button type="button" variant="ghost" size="icon" class={`size-8 shrink-0 ${isActive('orderedList') ? 'bg-accent text-accent-foreground' : ''}`} aria-label="Daftar bernomor" title="Daftar bernomor" aria-pressed={isActive('orderedList')} onclick={() => editor?.chain().focus().toggleOrderedList().run()}><ListNumbered class="size-4" aria-hidden="true" /></Button>
+            <Button type="button" variant="ghost" size="icon" class={`size-8 shrink-0 ${isActive('blockquote') ? 'bg-accent text-accent-foreground' : ''}`} aria-label="Kutipan" title="Kutipan" aria-pressed={isActive('blockquote')} onclick={() => editor?.chain().focus().toggleBlockquote().run()}><Quotes class="size-4" aria-hidden="true" /></Button>
+            <Button type="button" variant="ghost" size="icon" class={`size-8 shrink-0 ${isActive('codeBlock') ? 'bg-accent text-accent-foreground' : ''}`} aria-label="Blok kode" title="Blok kode" aria-pressed={isActive('codeBlock')} onclick={() => editor?.chain().focus().toggleCodeBlock().run()}><Code class="size-4" aria-hidden="true" /></Button>
+            <span class="mx-1 h-6 w-px shrink-0 bg-border/70" aria-hidden="true"></span>
+            <Button type="button" variant="ghost" size="icon" class="size-8 shrink-0" aria-label="Tambah tautan" title="Tambah tautan" onclick={addLink}><span class="text-xs font-semibold underline" aria-hidden="true">URL</span></Button>
+            <span class="flex-1"></span>
+            <Button type="button" variant="ghost" size="icon" class="size-8 shrink-0 text-muted-foreground hover:text-destructive" aria-label="Kosongkan deskripsi" title="Kosongkan deskripsi" onclick={clearContent}><TrashCan class="size-4" aria-hidden="true" /></Button>
+        </div>
+        {#if selectedMentionIds.length > 0}<div class="flex flex-wrap gap-1.5 border-b border-border/70 px-3 py-2" aria-label="Orang yang ditandai">{#each selectedMentionIds as id (id)}{@const member = [...members, ...mentionedUsers].find((person) => String(person.id) === id)}{#if member}<span class="inline-flex min-h-7 items-center gap-1 rounded-md bg-muted px-2 text-xs"><span>@{member.name}</span><Button type="button" variant="ghost" size="icon" class="size-5" aria-label={`Hapus tag ${member.name}`} onclick={() => removeMention(id)}>×</Button></span>{/if}{/each}</div>{/if}
+        <input type="hidden" name="description" value={serialized} />
+        <input type="hidden" name="mentioned_user_ids_present" value="1" />
+        {#each selectedMentionIds as id}<input type="hidden" name="mentioned_user_ids[]" value={id} />{/each}
+        <div class="relative px-3" bind:this={mentionContainer}>
+            <div bind:this={element} aria-label="Editor deskripsi Task"></div>
+            {#if mentionMenuOpen}
+                <div class="absolute z-50 w-72 max-w-full overflow-hidden rounded-md border border-border bg-popover py-1 text-popover-foreground shadow-lg" style={`top: ${mentionMenuTop}px; left: ${mentionMenuLeft}px;`} role="listbox" aria-label="Anggota yang cocok">
+                    {#each filteredMembers as member, index (member.id)}
+                        <button id={`task-mention-option-${member.id}`} type="button" role="option" aria-selected={index === activeMentionIndex} class="flex min-h-11 w-full items-center gap-2 px-3 text-left hover:bg-accent aria-selected:bg-accent" onpointerdown={(event) => event.preventDefault()} onclick={() => chooseMention(member)}>
+                            <UserAvatar user={member} size="size-8" label={false} />
+                            <span class="min-w-0"><span class="block truncate text-sm font-medium">{member.name}</span><span class="block truncate text-xs text-muted-foreground">{member.email}</span></span>
+                        </button>
+                    {:else}<p class="px-3 py-2 text-xs text-muted-foreground">Tidak ada anggota yang cocok.</p>{/each}
+                </div>
+            {/if}
+        </div>
+        <div class="flex min-h-12 items-center gap-1 border-t border-border/70 px-2 py-1.5">
+            {#if uploadFile}<label class="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-within:ring-2 focus-within:ring-ring" aria-label="Lampirkan file" title={uploading ? 'Mengunggah file…' : 'Lampirkan file'} aria-busy={uploading}><Add class="size-5" aria-hidden="true" /><input type="file" accept=".csv,.doc,.docx,.jpeg,.jpg,.pdf,.png,.txt,.webp,.xls,.xlsx" multiple class="sr-only" disabled={uploading} onchange={(event) => { void insertFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} /></label>{/if}
+            <Button type="button" variant="ghost" size="icon" class="size-8 shrink-0 text-muted-foreground" aria-label="Sisipkan emoji senyum" title="Sisipkan emoji" onclick={() => editor?.chain().focus().insertContent('🙂').run()}><FaceSatisfied class="size-4" aria-hidden="true" /></Button>
+            <Button type="button" variant="ghost" size="icon" class="size-8 shrink-0 font-medium text-muted-foreground" aria-label="Tandai anggota" title="Tandai anggota" onclick={() => editor?.chain().focus().insertContent('@').run()}>@</Button>
+            <span class="flex-1"></span>
+            <Button type="submit" size="sm" class="gap-2" disabled={saving || uploading}>{#if saving}Menyimpan…{:else if uploading}Mengunggah file…{:else}Simpan deskripsi<Send class="size-3.5" aria-hidden="true" />{/if}</Button>
+        </div>
     </div>
-    {#if selectedMentionIds.length > 0}<div class="flex flex-wrap gap-1.5 border-b border-border/70 py-2" aria-label="Orang yang ditandai">{#each selectedMentionIds as id (id)}{@const member = [...members, ...mentionedUsers].find((person) => String(person.id) === id)}{#if member}<span class="inline-flex min-h-7 items-center gap-1 rounded-full bg-muted px-2 text-xs"><span>@{member.name}</span><Button type="button" variant="ghost" size="icon" class="size-5" aria-label={`Hapus tag ${member.name}`} onclick={() => removeMention(id)}>×</Button></span>{/if}{/each}</div>{/if}
     <input type="hidden" name="description" value={serialized} />
     <input type="hidden" name="mentioned_user_ids_present" value="1" />
     {#each selectedMentionIds as id}<input type="hidden" name="mentioned_user_ids[]" value={id} />{/each}
 {/if}
-<div class="relative" bind:this={mentionContainer}>
-    <div bind:this={element} aria-label={readonly ? 'Deskripsi Task' : 'Editor deskripsi Task'}></div>
+{#if readonly}<div class="relative" bind:this={mentionContainer}>
+    <div bind:this={element} aria-label="Deskripsi Task"></div>
     {#if !readonly && mentionMenuOpen}
         <div class="absolute z-50 w-72 max-w-full overflow-hidden rounded-md border border-border bg-popover py-1 text-popover-foreground shadow-lg" style={`top: ${mentionMenuTop}px; left: ${mentionMenuLeft}px;`} role="listbox" aria-label="Anggota yang cocok">
             {#each filteredMembers as member, index (member.id)}
@@ -292,12 +360,15 @@ import UserAvatar from '@/components/UserAvatar.svelte';
             {/each}
         </div>
     {/if}
-</div>
+ </div>{/if}
 {#if readonly && mentionedUsers.length > 0}<p class="mt-3 text-xs text-muted-foreground"><span class="font-medium">Ditandai:</span> {mentionedUsers.map((member) => member.name).join(', ')}</p>{/if}
 {#if uploadError}<p class="mt-2 text-xs text-destructive" role="alert">{uploadError}</p>{/if}
 
 <style>
     :global(.task-rich-text p) { margin: 0.35rem 0; }
+    :global(.task-rich-text h1) { margin: 0.75rem 0 0.35rem; font-size: 1.25rem; font-weight: 650; line-height: 1.35; }
+    :global(.task-rich-text h2) { margin: 0.7rem 0 0.3rem; font-size: 1.1rem; font-weight: 600; line-height: 1.4; }
+    :global(.task-rich-text h3) { margin: 0.65rem 0 0.25rem; font-size: 1rem; font-weight: 600; line-height: 1.45; }
     :global(.task-rich-text ul) { list-style: disc; padding-left: 1.5rem; }
     :global(.task-rich-text ol) { list-style: decimal; padding-left: 1.5rem; }
     :global(.task-rich-text a:not([data-task-file])) { color: var(--primary); text-decoration: underline; }
