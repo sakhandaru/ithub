@@ -4,6 +4,7 @@
     import StarterKit from '@tiptap/starter-kit';
     import Placeholder from '@tiptap/extension-placeholder';
     import { Button } from '@/components/ui/button';
+import UserAvatar from '@/components/UserAvatar.svelte';
 
     type Member = { id: number; name: string; email: string; avatar?: string | null };
     type Attachment = { id: string; original_name: string; mime_type: string; size: number; download_url: string; preview_url: string | null };
@@ -17,10 +18,18 @@
     } = $props();
 
     let element: HTMLDivElement;
+    let mentionContainer: HTMLDivElement;
     let editor: Editor | null = null;
     let serialized = $state('');
-    let selectedMemberId = $state('');
     let selectedMentionIds = $state<string[]>([]);
+    let mentionMenuOpen = $state(false);
+    let mentionQuery = $state('');
+    let mentionFrom = 0;
+    let mentionTo = 0;
+    let mentionMenuTop = $state(0);
+    let mentionMenuLeft = $state(0);
+    let activeMentionIndex = $state(0);
+    const filteredMembers = $derived(members.filter((member) => `${member.name} ${member.email}`.toLowerCase().includes(mentionQuery.toLowerCase())).slice(0, 8));
     let uploading = $state(false);
     let uploadError = $state('');
 
@@ -138,16 +147,77 @@
         editor?.chain().focus().extendMarkRange('link').setLink({ href: safeUrl }).run();
     }
 
-    function addMention(): void {
-        const member = members.find((item) => String(item.id) === selectedMemberId);
-        if (!member) return;
-        editor?.chain().focus().insertContent({
+    function chooseMention(member: Member): void {
+        editor?.chain().focus().deleteRange({ from: mentionFrom, to: mentionTo }).insertContent({
             type: 'text',
             text: `@${member.name}`,
             marks: [{ type: 'taskMention', attrs: { id: String(member.id), label: member.name } }],
         }).insertContent(' ').run();
         selectedMentionIds = [...new Set([...selectedMentionIds, String(member.id)])];
-        selectedMemberId = '';
+        mentionMenuOpen = false;
+        element.removeAttribute('aria-activedescendant');
+        element.removeAttribute('aria-autocomplete');
+    }
+
+    function updateMentionMenu(activeEditor: Editor): void {
+        const selectionAnchor = activeEditor.state.selection.$from;
+        const blockStart = selectionAnchor.start();
+        const textBeforeCursor = activeEditor.state.doc.textBetween(Math.max(blockStart, selectionAnchor.pos - 80), selectionAnchor.pos, '\n');
+        const match = textBeforeCursor.match(/(^|[\s([{])@([\p{L}\p{N}_.-]*)$/u);
+        if (!match) {
+            mentionMenuOpen = false;
+            element.removeAttribute('aria-activedescendant');
+            element.removeAttribute('aria-autocomplete');
+            return;
+        }
+
+        mentionQuery = match[2];
+        mentionFrom = selectionAnchor.pos - match[0].length + match[1].length;
+        mentionTo = selectionAnchor.pos;
+        activeMentionIndex = 0;
+        mentionMenuOpen = true;
+        element.setAttribute('aria-autocomplete', 'list');
+        const cursor = activeEditor.view.coordsAtPos(mentionTo);
+        const container = mentionContainer.getBoundingClientRect();
+        mentionMenuTop = cursor.bottom - container.top + 4;
+        mentionMenuLeft = Math.max(0, Math.min(cursor.left - container.left, container.width - 288));
+        if (filteredMembers.length > 0) {
+            element.setAttribute('aria-activedescendant', `task-mention-option-${filteredMembers[activeMentionIndex].id}`);
+        } else {
+            element.removeAttribute('aria-activedescendant');
+        }
+    }
+
+    function handleMentionKeydown(event: KeyboardEvent): boolean {
+        if (!mentionMenuOpen) return false;
+
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            if (filteredMembers.length === 0) return false;
+            event.preventDefault();
+            const direction = event.key === 'ArrowDown' ? 1 : -1;
+            activeMentionIndex = (activeMentionIndex + direction + filteredMembers.length) % filteredMembers.length;
+            element.setAttribute('aria-activedescendant', `task-mention-option-${filteredMembers[activeMentionIndex].id}`);
+
+            return true;
+        }
+
+        if (event.key === 'Enter' && filteredMembers.length > 0) {
+            event.preventDefault();
+            chooseMention(filteredMembers[activeMentionIndex]);
+
+            return true;
+        }
+
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            mentionMenuOpen = false;
+            element.removeAttribute('aria-activedescendant');
+            element.removeAttribute('aria-autocomplete');
+
+            return true;
+        }
+
+        return false;
     }
 
     function removeMention(id: string): void {
@@ -175,10 +245,14 @@
             editorProps: {
                 attributes: { class: `task-rich-text ${readonly ? '' : 'task-rich-text-editable min-h-36'} px-1 py-3 text-sm leading-6 outline-none` },
                 handlePaste: (_view, event) => handlePaste(event),
+                handleKeyDown: (_view, event) => handleMentionKeydown(event),
+                handleDOMEvents: { blur: () => { mentionMenuOpen = false; element.removeAttribute('aria-activedescendant'); element.removeAttribute('aria-autocomplete'); return false; } },
             },
             onUpdate: ({ editor: activeEditor }) => {
                 serialized = JSON.stringify(activeEditor.getJSON());
+                updateMentionMenu(activeEditor);
             },
+            onSelectionUpdate: ({ editor: activeEditor }) => updateMentionMenu(activeEditor),
         });
         serialized = JSON.stringify(editor.getJSON());
         selectedMentionIds = mentionedUsers.map((member) => String(member.id));
@@ -198,22 +272,27 @@
             {uploading ? 'Mengunggah…' : 'File / gambar'}
             <input type="file" accept=".csv,.doc,.docx,.jpeg,.jpg,.pdf,.png,.txt,.webp,.xls,.xlsx" multiple class="sr-only" onchange={(event) => { void insertFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} />
         </label>{/if}
-        {#if members.length > 0}
-            <div class="ml-auto flex min-w-0 items-center gap-1">
-                <select bind:value={selectedMemberId} aria-label="Pilih orang untuk ditandai" class="h-8 min-w-0 max-w-40 rounded-md border border-input bg-background px-2 text-xs">
-                    <option value="">Tandai orang…</option>
-                    {#each members as member (member.id)}<option value={String(member.id)}>{member.name}</option>{/each}
-                </select>
-                <Button type="button" variant="outline" size="sm" disabled={!selectedMemberId} onclick={addMention}>Tag</Button>
-            </div>
-        {/if}
     </div>
     {#if selectedMentionIds.length > 0}<div class="flex flex-wrap gap-1.5 border-b border-border/70 py-2" aria-label="Orang yang ditandai">{#each selectedMentionIds as id (id)}{@const member = [...members, ...mentionedUsers].find((person) => String(person.id) === id)}{#if member}<span class="inline-flex min-h-7 items-center gap-1 rounded-full bg-muted px-2 text-xs"><span>@{member.name}</span><Button type="button" variant="ghost" size="icon" class="size-5" aria-label={`Hapus tag ${member.name}`} onclick={() => removeMention(id)}>×</Button></span>{/if}{/each}</div>{/if}
     <input type="hidden" name="description" value={serialized} />
     <input type="hidden" name="mentioned_user_ids_present" value="1" />
     {#each selectedMentionIds as id}<input type="hidden" name="mentioned_user_ids[]" value={id} />{/each}
 {/if}
-<div bind:this={element} aria-label={readonly ? 'Deskripsi Task' : 'Editor deskripsi Task'}></div>
+<div class="relative" bind:this={mentionContainer}>
+    <div bind:this={element} aria-label={readonly ? 'Deskripsi Task' : 'Editor deskripsi Task'}></div>
+    {#if !readonly && mentionMenuOpen}
+        <div class="absolute z-50 w-72 max-w-full overflow-hidden rounded-md border border-border bg-popover py-1 text-popover-foreground shadow-lg" style={`top: ${mentionMenuTop}px; left: ${mentionMenuLeft}px;`} role="listbox" aria-label="Anggota yang cocok">
+            {#each filteredMembers as member, index (member.id)}
+                <button id={`task-mention-option-${member.id}`} type="button" role="option" aria-selected={index === activeMentionIndex} class="flex min-h-11 w-full items-center gap-2 px-3 text-left hover:bg-accent aria-selected:bg-accent" onpointerdown={(event) => event.preventDefault()} onclick={() => chooseMention(member)}>
+                    <UserAvatar user={member} size="size-8" label={false} />
+                    <span class="min-w-0"><span class="block truncate text-sm font-medium">{member.name}</span><span class="block truncate text-xs text-muted-foreground">{member.email}</span></span>
+                </button>
+            {:else}
+                <p class="px-3 py-2 text-xs text-muted-foreground">Tidak ada anggota yang cocok.</p>
+            {/each}
+        </div>
+    {/if}
+</div>
 {#if readonly && mentionedUsers.length > 0}<p class="mt-3 text-xs text-muted-foreground"><span class="font-medium">Ditandai:</span> {mentionedUsers.map((member) => member.name).join(', ')}</p>{/if}
 {#if uploadError}<p class="mt-2 text-xs text-destructive" role="alert">{uploadError}</p>{/if}
 
