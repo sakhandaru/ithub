@@ -33,7 +33,7 @@
     let createModuleOpen = $state(false);
     let selectedRelease = $state('');
     const progressSegmentCount = 90;
-    const filteredModules = modules;
+    const filteredModules = $derived(modules);
     const statusColors: Record<string, string> = { backlog: 'bg-slate-400', in_progress: 'bg-amber-500', review: 'bg-violet-500', done: 'bg-emerald-500', blocked: 'bg-rose-500', canceled: 'bg-slate-700' };
     const statusOrder = ['backlog', 'in_progress', 'review', 'done', 'blocked', 'canceled'];
     const statusLabels: Record<string, string> = { backlog: 'Backlog', in_progress: 'In Progress', review: 'Review', done: 'Done', blocked: 'Blocked', canceled: 'Canceled' };
