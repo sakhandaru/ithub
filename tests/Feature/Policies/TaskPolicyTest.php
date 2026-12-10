@@ -31,6 +31,8 @@ test('project contributors can create tasks but viewers cannot', function () {
     ]);
 
     expect($contributor->can('create', [Task::class, $project]))->toBeTrue()
+        ->and($contributor->can('assign', $task))->toBeTrue()
+        ->and($viewer->can('assign', $task))->toBeFalse()
         ->and($viewer->can('create', [Task::class, $project]))->toBeFalse()
         ->and($viewer->can('view', $task))->toBeTrue();
 });

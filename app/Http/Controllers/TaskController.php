@@ -11,6 +11,7 @@ use App\Enums\TaskEffort;
 use App\Enums\TaskPriority;
 use App\Enums\TaskRelationType;
 use App\Enums\TaskStatus;
+use App\Enums\WorkspaceRole;
 use App\Http\Requests\AssignTaskRequest;
 use App\Http\Requests\BulkUpdateTasksRequest;
 use App\Http\Requests\StoreTaskRequest;
@@ -19,6 +20,7 @@ use App\Models\Project;
 use App\Models\SavedView;
 use App\Models\Task;
 use App\Models\TaskRelation;
+use App\Models\UnitLead;
 use App\Models\User;
 use App\Models\Workspace;
 use Carbon\CarbonImmutable;
@@ -85,7 +87,7 @@ class TaskController extends Controller
         }
 
         $taskQuery = $project->tasks()
-            ->with(['assignee:id,name,avatar', 'requester:id,name,avatar', 'relations.relatedTask:id,identifier,title'])
+            ->with(['assignee:id,name,avatar', 'requester:id,name,avatar', 'milestone:id,name,target_date', 'module:id,name,description', 'release:id,name,status,target_date', 'relations.relatedTask:id,identifier,title'])
             ->when($status !== '', fn ($query) => $query->where('status', $status))
             ->when($priority !== '', fn ($query) => $query->where('priority', $priority))
             ->when($assignee !== '', fn ($query) => $query->where('assignee_id', $assignee === 'none' ? null : $assignee))
@@ -150,6 +152,9 @@ class TaskController extends Controller
             'priorities' => collect(TaskPriority::cases())->map(fn (TaskPriority $item): array => ['value' => $item->value, 'label' => $item->label()]),
             'efforts' => collect(TaskEffort::cases())->map(fn (TaskEffort $item): array => ['value' => $item->value, 'label' => $item->label(), 'points' => $item->points()]),
             'filterMembers' => $project->memberships()->with('user:id,name,avatar')->whereIn('role', [ProjectRole::ProjectAdmin->value, ProjectRole::Contributor->value])->get()->map(fn ($membership): array => ['id' => $membership->user->id, 'name' => $membership->user->name, 'avatar' => $membership->user->avatar])->values(),
+            'canAssign' => $project->memberships()->where('user_id', $request->user()->id)->whereIn('role', [ProjectRole::ProjectAdmin->value, ProjectRole::Contributor->value])->exists()
+                || $workspace->memberships()->where('user_id', $request->user()->id)->whereIn('role', [WorkspaceRole::Owner->value, WorkspaceRole::WorkspaceAdmin->value])->exists()
+                || UnitLead::query()->where('unit_id', $project->unit_id)->where('user_id', $request->user()->id)->exists(),
             'projectMembers' => $project->memberships()->with('user:id,name,avatar')->get()->map(fn ($membership): array => ['id' => $membership->user->id, 'name' => $membership->user->name, 'avatar' => $membership->user->avatar])->values(),
             'filterMilestones' => $project->milestones()->orderBy('name')->get(['id', 'name']),
             'filterModules' => $project->modules()->orderBy('name')->get(['id', 'name']),
@@ -214,7 +219,7 @@ class TaskController extends Controller
         $sort = $request->string('sort', 'created_at')->toString();
         $direction = $request->string('direction', 'desc')->toString() === 'asc' ? 'asc' : 'desc';
         $tasks = $project->tasks()
-            ->with(['assignee:id,name,avatar'])
+            ->with(['assignee:id,name,avatar', 'milestone:id,name,target_date', 'module:id,name,description', 'release:id,name,status,target_date'])
             ->when($status !== '', fn ($query) => $query->where('status', $status))
             ->when($priority !== '', fn ($query) => $query->where('priority', $priority))
             ->when($assignee !== '', fn ($query) => $query->where('assignee_id', $assignee === 'none' ? null : $assignee))
@@ -240,6 +245,12 @@ class TaskController extends Controller
             'project' => $project->only(['id', 'name', 'identifier', 'archived_at']),
             'tasks' => $tasks->map(fn (Task $task): array => $this->taskSummary($task))->values(),
             'statuses' => collect(TaskStatus::cases())->map(fn (TaskStatus $item): array => ['value' => $item->value, 'label' => $item->label()]),
+            'milestones' => $project->milestones()->orderBy('target_date')->orderBy('name')->get(['id', 'name', 'target_date']),
+            'modules' => $project->modules()->orderBy('name')->get(['id', 'name']),
+            'members' => $project->memberships()->with('user:id,name,avatar')->whereIn('role', [ProjectRole::ProjectAdmin->value, ProjectRole::Contributor->value])->get()->map(fn ($membership): array => ['id' => $membership->user->id, 'name' => $membership->user->name, 'avatar' => $membership->user->avatar])->values(),
+            'canAssign' => $project->memberships()->where('user_id', $request->user()->id)->whereIn('role', [ProjectRole::ProjectAdmin->value, ProjectRole::Contributor->value])->exists()
+                || $workspace->memberships()->where('user_id', $request->user()->id)->whereIn('role', [WorkspaceRole::Owner->value, WorkspaceRole::WorkspaceAdmin->value])->exists()
+                || UnitLead::query()->where('unit_id', $project->unit_id)->where('user_id', $request->user()->id)->exists(),
             'canTransition' => $request->user()->can('transition', $project->tasks()->first() ?? new Task(['project_id' => $project->id])),
             'filters' => ['status' => $status, 'priority' => $priority, 'assignee' => $assignee, 'requester' => $requester, 'milestone' => $milestone, 'module' => $module, 'preset' => in_array($preset, ['mine', 'overdue', 'blocked', 'unassigned'], true) ? $preset : '', 'no_deadline' => $request->boolean('no_deadline'), 'no_evidence' => $request->boolean('no_evidence'), 'search' => $search, 'sort' => $sort, 'direction' => $direction],
             'allowedTransitions' => $tasks->mapWithKeys(function (Task $task) use ($transitionTask): array {

@@ -99,6 +99,13 @@ test('a contributor can create and transition a task through project routes', fu
         ->assertRedirect();
 
     expect($task->fresh()->status->value)->toBe('in_progress');
+
+    $this->actingAs($contributor)
+        ->patch(route('workspaces.projects.tasks.assign', [$workspace, $project, $task]), ['assignee_id' => $owner->id])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    expect($task->fresh()->assignee_id)->toBe($owner->id);
 });
 
 test('tasks can be assigned to and filtered by a project release', function () {
@@ -407,6 +414,31 @@ test('board groups tasks by workflow status', function () {
             ->component('tasks/Index')
             ->where('view', 'board')
             ->where('tasks.0.status', 'in_progress'));
+});
+
+test('board receives every project milestone and module including empty groups', function () {
+    $owner = User::factory()->create();
+    $workspace = app(CreateWorkspace::class)->handle($owner, 'Engineering', 'Asia/Jakarta');
+    $project = app(CreateProject::class)->handle($owner, $workspace, [
+        'name' => 'Portal Internal', 'identifier' => 'PORTAL', 'unit_id' => $workspace->units->first()->id,
+        'visibility' => 'workspace', 'status' => 'active',
+    ]);
+    $milestone = $project->milestones()->create(['name' => 'Uji coba', 'target_date' => '2026-12-20']);
+    $project->milestones()->create(['name' => 'Rilis umum', 'target_date' => '2026-12-30']);
+    $module = $project->modules()->create(['name' => 'Pengajuan', 'description' => 'Form pengajuan layanan']);
+    $project->modules()->create(['name' => 'Penanganan']);
+    $project->modules()->create(['name' => 'Laporan']);
+
+    $this->actingAs($owner)
+        ->get(route('workspaces.projects.tasks.index', [$workspace, $project]).'?view=board')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('tasks/Index')
+            ->where('canAssign', true)
+            ->has('milestones', 2)
+            ->where('milestones.0.id', $milestone->id)
+            ->has('modules', 3)
+            ->where('modules', fn ($modules): bool => collect($modules)->contains(fn (array $item): bool => $item['id'] === $module->id)));
 });
 
 test('board preserves and applies task list filters', function () {

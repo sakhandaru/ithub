@@ -83,14 +83,14 @@
     type Pagination = { current_page: number; last_page: number; total: number; from: number | null; to: number | null; previous_url: string | null; next_url: string | null };
     type TaskDetailProps = ComponentProps<typeof TaskDetail>;
     type LegacySavedView = { id: string; name: string; query: Record<string, string | number | undefined>; grouping: SavedView['grouping']; compact: boolean };
-    let { workspace, project, tasks, scheduledTasks = [], selectedTask, taskDetail, pagination, editableTaskIds, filters, statuses, priorities, filterMembers, projectMembers, filterMilestones, filterModules, filterReleases, savedViews: initialSavedViews, activeSavedViewId: initialActiveSavedViewId, savedViewWarnings, canCreate, canBulkUpdate, view, milestones, modules, releases, allowedTransitions }: {
+    let { workspace, project, tasks, scheduledTasks = [], selectedTask, taskDetail, pagination, editableTaskIds, filters, statuses, priorities, filterMembers, projectMembers, filterMilestones, filterModules, filterReleases, savedViews: initialSavedViews, activeSavedViewId: initialActiveSavedViewId, savedViewWarnings, canCreate, canAssign, canBulkUpdate, view, milestones, modules, releases, allowedTransitions }: {
         workspace: Workspace; project: Project; tasks: Task[]; selectedTask: Task | null;
         taskDetail: TaskDetailProps | null;
         scheduledTasks?: Task[];
         pagination: Pagination;
         editableTaskIds: string[];
         filters: { status: string; priority: string; assignee: string; requester: string; milestone: string; module: string; release: string; preset: string; no_deadline: boolean; no_evidence: boolean; search: string; sort: string; direction: string };
-        statuses: Option[]; priorities: Option[]; filterMembers: Member[]; projectMembers: Member[]; filterMilestones: Milestone[]; filterModules: Module[]; filterReleases: Release[]; savedViews: SavedView[]; activeSavedViewId: string | null; savedViewWarnings: string[]; canCreate: boolean; canBulkUpdate: boolean; view: 'list' | 'board' | 'calendar' | 'gantt'; milestones: Milestone[]; modules: Module[]; releases: Release[]; allowedTransitions: Record<string, string[]>;
+        statuses: Option[]; priorities: Option[]; filterMembers: Member[]; projectMembers: Member[]; filterMilestones: Milestone[]; filterModules: Module[]; filterReleases: Release[]; savedViews: SavedView[]; activeSavedViewId: string | null; savedViewWarnings: string[]; canCreate: boolean; canAssign: boolean; canBulkUpdate: boolean; view: 'list' | 'board' | 'calendar' | 'gantt'; milestones: Milestone[]; modules: Module[]; releases: Release[]; allowedTransitions: Record<string, string[]>;
     } = $props();
     const timelineTasks = $derived(scheduledTasks.length > 0 ? scheduledTasks : tasks.filter((task) => task.due_date !== null));
     let compact = $state(false);
@@ -690,7 +690,7 @@
         {#await import('./Board.svelte')}
             <div class="flex min-h-48 items-center justify-center text-sm text-muted-foreground" role="status">Memuat Board…</div>
         {:then { default: Board }}
-            <Board {workspace} {project} {tasks} {statuses} {filters} {allowedTransitions} grouping={grouping === 'status' ? 'none' : grouping} embedded onCreateTask={(status) => { createStatus = status; createTaskOpen = true; }} />
+            <Board {workspace} {project} {tasks} {statuses} {filters} {allowedTransitions} milestones={filterMilestones} modules={filterModules} members={filterMembers} {canAssign} grouping={grouping === 'status' ? 'none' : grouping} embedded onCreateTask={(status) => { createStatus = status; createTaskOpen = true; }} />
         {:catch}
             <p class="py-10 text-center text-sm text-destructive" role="alert">Board gagal dimuat. Coba muat ulang halaman.</p>
         {/await}

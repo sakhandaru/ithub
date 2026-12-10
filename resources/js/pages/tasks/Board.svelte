@@ -30,10 +30,14 @@
     type Project = { id: string; name: string; identifier: string; archived_at: string | null };
     type Status = { value: string; label: string };
     type Task = { id: string; identifier: string; title: string; status: string; status_label: string; priority_label: string | null; assignee: { id: number; name: string } | null; due_date: string | null; milestone: { id: string; name: string; target_date: string | null } | null; module: { id: string; name: string; description: string | null } | null };
+    type Member = { id: number; name: string; avatar?: string | null };
+    type Milestone = { id: string; name: string; target_date: string | null };
+    type Module = { id: string; name: string; description?: string | null };
     type Grouping = 'none' | 'assignee' | 'milestone' | 'module';
+    type GroupTarget = { grouping: Exclude<Grouping, 'none'>; key: string };
 
     type Filters = { status: string; priority: string; assignee: string; requester: string; milestone: string; preset: string; no_deadline: boolean; no_evidence: boolean; search: string; sort: string; direction: string };
-    let { workspace, project, tasks, statuses, filters, allowedTransitions, grouping = 'none', embedded = false, onCreateTask }: { workspace: Workspace; project: Project; tasks: Task[]; statuses: Status[]; filters: Filters; allowedTransitions: Record<string, string[]>; grouping?: Grouping; embedded?: boolean; onCreateTask?: (status: string) => void } = $props();
+    let { workspace, project, tasks, statuses, filters, allowedTransitions, milestones = [], modules = [], members = [], canAssign = false, grouping = 'none', embedded = false, onCreateTask }: { workspace: Workspace; project: Project; tasks: Task[]; statuses: Status[]; filters: Filters; allowedTransitions: Record<string, string[]>; milestones?: Milestone[]; modules?: Module[]; members?: Member[]; canAssign?: boolean; grouping?: Grouping; embedded?: boolean; onCreateTask?: (status: string) => void } = $props();
     let optimisticTasks = $state<Task[]>([]);
     let dragSnapshot = $state<Task[]>([]);
     let draggedTaskId = $state<string | null>(null);
@@ -45,6 +49,7 @@
     let transitionCompletionNote = $state('');
     let transitionError = $state('');
     let transitionOpen = $state(false);
+    let transitionGroupTarget = $state<GroupTarget | null>(null);
     let compact = $state(false);
     const preferencesKey = $derived(`sitop:task-preferences:${page.props.auth?.user?.id ?? 'guest'}:${project.id}`);
 
@@ -99,7 +104,7 @@
         return toUrl(TaskController.index({ workspace: workspace.id, project: project.id }, { query: { ...taskQuery(), view: 'board', task: taskId } }));
     }
 
-    function submitTransition(task: Task, target: string, reason: string, completionNote: string): void {
+    function submitTransition(task: Task, target: string, reason: string, completionNote: string, afterSuccess?: () => void): void {
         const previous = optimisticTasks;
         optimisticTasks = optimisticTasks.map((item) => item.id === task.id ? { ...item, status: target, status_label: statuses.find((status) => status.value === target)?.label ?? target } : item);
         busyTaskId = task.id;
@@ -109,16 +114,17 @@
             completion_note: completionNote,
         }, {
             preserveScroll: true,
+            onSuccess: () => afterSuccess?.(),
             onFinish: () => { busyTaskId = null; },
             onError: () => { optimisticTasks = previous; toast.error('Perubahan status gagal disimpan. Task dikembalikan ke status sebelumnya.'); },
         });
     }
 
-    function requestTransition(task: Task, target: string): void {
+    function requestTransition(task: Task, target: string, groupTarget: GroupTarget | null = null): void {
         if (task.status === target || project.archived_at) return;
         const needsReason = target === 'blocked' || target === 'canceled' || (task.status === 'done' && target === 'in_progress');
         if (!needsReason) {
-            submitTransition(task, target, '', '');
+            submitTransition(task, target, '', '', groupTarget ? () => persistGroupChange(task, groupTarget) : undefined);
             return;
         }
 
@@ -127,6 +133,7 @@
         transitionReason = '';
         transitionCompletionNote = '';
         transitionError = '';
+        transitionGroupTarget = groupTarget;
         transitionOpen = true;
     }
 
@@ -138,8 +145,10 @@
             return;
         }
         const task = transitionTask;
+        const groupTarget = transitionGroupTarget;
         transitionOpen = false;
-        submitTransition(task, transitionTarget, transitionReason, transitionCompletionNote);
+        submitTransition(task, transitionTarget, transitionReason, transitionCompletionNote, groupTarget ? () => persistGroupChange(task, groupTarget) : undefined);
+        transitionGroupTarget = null;
     }
 
     function cancelTransition(): void {
@@ -149,6 +158,7 @@
         transitionReason = '';
         transitionCompletionNote = '';
         transitionError = '';
+        transitionGroupTarget = null;
     }
 
     function handleDragStart(event: DragStartEvent): void {
@@ -158,13 +168,62 @@
     }
 
     function targetStatus(event: DragOverEvent): string | null {
-        const targetId = event.operation.target?.id;
+        const target = event.operation.target;
+        const targetData = target?.data as { status?: string } | undefined;
+        if (targetData?.status) return targetData.status;
+        const targetId = target?.id;
         if (!targetId) return null;
 
         const value = String(targetId);
         if (value.startsWith('column:')) return value.slice('column:'.length);
 
         return optimisticTasks.find((task) => task.id === value)?.status ?? null;
+    }
+
+    function targetGroup(event: DragOverEvent): GroupTarget | null {
+        const target = event.operation.target;
+        const targetData = target?.data as { type?: string; grouping?: Grouping; groupKey?: string } | undefined;
+        if (targetData?.type === 'group' && targetData.grouping && targetData.grouping !== 'none' && targetData.groupKey) {
+            return { grouping: targetData.grouping, key: targetData.groupKey };
+        }
+        if (targetData?.type === 'task') {
+            const task = optimisticTasks.find((item) => item.id === String(target?.id));
+            if (!task || grouping === 'none') return null;
+            return { grouping, key: grouping === 'assignee' ? task.assignee?.id.toString() ?? 'unassigned' : grouping === 'milestone' ? task.milestone?.id ?? 'no-milestone' : task.module?.id ?? 'no-module' };
+        }
+        return null;
+    }
+
+    function withGroup(task: Task, target: GroupTarget): Task {
+        if (target.grouping === 'milestone') return { ...task, milestone: milestones.find((item) => item.id === target.key) ?? null };
+        if (target.grouping === 'module') {
+            const module = modules.find((item) => item.id === target.key);
+            return { ...task, module: module ? { ...module, description: module.description ?? null } : null };
+        }
+        return { ...task, assignee: members.find((item) => item.id.toString() === target.key) ?? null };
+    }
+
+    function sameGroup(task: Task, target: GroupTarget): boolean {
+        const key = target.grouping === 'milestone' ? task.milestone?.id ?? 'no-milestone' : target.grouping === 'module' ? task.module?.id ?? 'no-module' : task.assignee?.id.toString() ?? 'unassigned';
+        return key === target.key;
+    }
+
+    function persistGroupChange(task: Task, target: GroupTarget): void {
+        if (sameGroup(task, target)) return;
+        const previous = optimisticTasks;
+        optimisticTasks = optimisticTasks.map((item) => item.id === task.id ? withGroup(item, target) : item);
+        const route = { workspace: workspace.id, project: project.id, task: task.id };
+        if (target.grouping === 'assignee') {
+            router.patch(toUrl(TaskController.assign.url(route)), { assignee_id: target.key === 'unassigned' ? null : Number(target.key) }, {
+                preserveScroll: true,
+                onError: () => { optimisticTasks = previous; toast.error('PIC Task gagal diperbarui. Perubahan dibatalkan.'); },
+            });
+            return;
+        }
+        router.patch(toUrl(TaskController.update.url(route)), { [target.grouping === 'milestone' ? 'milestone_id' : 'module_id']: target.key.startsWith('no-') ? null : target.key }, {
+            preserveScroll: true,
+            onError: () => { optimisticTasks = previous; toast.error(`${target.grouping === 'milestone' ? 'Milestone' : 'Modul'} gagal diperbarui. Perubahan dibatalkan.`); },
+        });
     }
 
     function handleDragOver(event: DragOverEvent): void {
@@ -179,7 +238,12 @@
         }
 
         invalidDropTarget = null;
-        optimisticTasks = optimisticTasks.map((task) => task.id === draggedTaskId ? { ...task, status, status_label: statuses.find((item) => item.value === status)?.label ?? status } : task);
+        const destination = targetGroup(event);
+        optimisticTasks = optimisticTasks.map((task) => {
+            if (task.id !== draggedTaskId || !draggedTask) return task;
+            const updated = { ...draggedTask, status, status_label: statuses.find((item) => item.value === status)?.label ?? status };
+            return destination ? withGroup(updated, destination) : updated;
+        });
     }
 
     function resetDragState(): void {
@@ -194,17 +258,30 @@
         const target = movedTask?.status;
         const rejectedTarget = invalidDropTarget;
 
+        if (event.canceled || !task) {
+            resetDragState();
+            invalidDropTarget = null;
+            return;
+        }
+
+        const groupTarget: GroupTarget | null = movedTask && grouping !== 'none'
+            ? { grouping, key: grouping === 'assignee' ? movedTask.assignee?.id.toString() ?? 'unassigned' : grouping === 'milestone' ? movedTask.milestone?.id ?? 'no-milestone' : movedTask.module?.id ?? 'no-module' }
+            : null;
+        const hasGroupChange = Boolean(groupTarget && !sameGroup(task, groupTarget));
+
         resetDragState();
 
         invalidDropTarget = null;
-        if (event.canceled || !task) return;
         if (rejectedTarget) {
             const targetLabel = statuses.find((status) => status.value === rejectedTarget)?.label ?? rejectedTarget;
             toast.error(`${task.status_label} tidak bisa langsung dipindahkan ke ${targetLabel}.`);
             return;
         }
-        if (!target || task.status === target) return;
-        requestTransition(task, target);
+        if (!target || task.status === target) {
+            if (hasGroupChange && groupTarget) persistGroupChange(task, groupTarget);
+            return;
+        }
+        requestTransition(task, target, hasGroupChange ? groupTarget : null);
     }
 
 </script>
@@ -230,7 +307,7 @@
         <div class="min-w-0 max-w-full overflow-x-auto overflow-y-hidden pb-4" role="region" aria-label="Board Task">
             <div class="flex w-max min-w-full gap-2.5 snap-x snap-mandatory sm:gap-3 sm:snap-none">
                 {#each statuses as status (status.value)}
-                    <BoardColumn {workspace} {project} {status} tasks={tasksFor(status.value)} {statuses} {allowedTransitions} {grouping} {compact} {busyTaskId} disabled={!!project.archived_at} {isOverdue} {statusVariant} {taskDetailUrl} onRequestTransition={requestTransition} {onCreateTask} />
+                    <BoardColumn {workspace} {project} {status} tasks={tasksFor(status.value)} {statuses} {allowedTransitions} {milestones} {modules} {members} {canAssign} {grouping} {compact} {busyTaskId} disabled={!!project.archived_at} {isOverdue} {statusVariant} {taskDetailUrl} onRequestTransition={requestTransition} {onCreateTask} />
                 {/each}
             </div>
         </div>

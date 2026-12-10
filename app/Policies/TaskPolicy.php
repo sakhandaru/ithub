@@ -41,7 +41,9 @@ class TaskPolicy
     {
         return $user->canMutate()
             && ! $task->project->isArchived()
-            && ($this->isProjectAdmin($user, $task->project) || UnitLead::query()->where('unit_id', $task->project->unit_id)->where('user_id', $user->id)->exists());
+            && ($this->isProjectAdmin($user, $task->project)
+                || $this->isContributor($user, $task->project)
+                || UnitLead::query()->where('unit_id', $task->project->unit_id)->where('user_id', $user->id)->exists());
     }
 
     public function comment(User $user, Task $task): bool

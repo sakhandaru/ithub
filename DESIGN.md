@@ -486,6 +486,9 @@ Interaksi:
 - Kolom mengikuti status workflow.
 - Kartu menampilkan Task ID, Title, priority, PIC, deadline, dan label.
 - Kolom kosong tetap dapat menerima kartu.
+- Grouping milestone, modul, dan PIC menampilkan semua nilai yang tersedia di Project pada setiap kolom status, termasuk grup tanpa Task dan grup Tanpa milestone, Tanpa modul, atau Belum ada PIC.
+- Grup milestone memakai ikon Flag dan grup modul memakai ikon Grid; label tetap ditampilkan agar makna tidak bergantung pada ikon.
+- Task dapat dipindahkan ke grup lain dengan drag-and-drop. Perubahan milestone, modul, atau PIC mengikuti permission backend dan menampilkan feedback saat gagal.
 - Drag memiliki feedback saat valid, invalid, processing, success, dan failure.
 - Perubahan status melalui keyboard tersedia tanpa drag.
 - Project archived bersifat read-only.
