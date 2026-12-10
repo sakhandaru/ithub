@@ -148,7 +148,7 @@
         return content;
     }
 
-    async function insertFiles(files: File[]): Promise<void> {
+    async function insertFiles(files: File[], insertionPosition = editor?.state.selection.from): Promise<void> {
         if (!uploadFile || files.length === 0) return;
         uploading = true;
         uploadError = '';
@@ -159,7 +159,11 @@
                 const content = attachment.mime_type.startsWith('image/') && attachment.preview_url
                     ? { type: 'taskImage', attrs: { src: attachment.preview_url, alt: attachment.original_name, attachmentId: attachment.id } }
                     : { type: 'taskFile', attrs: { href: attachment.download_url, label: attachment.original_name, attachmentId: attachment.id } };
-                editor?.chain().focus().insertContent(content).run();
+                const position = insertionPosition ?? editor?.state.selection.from;
+                if (editor && position !== undefined) {
+                    editor.chain().insertContentAt(position, content).setTextSelection(position + 1).focus().run();
+                    insertionPosition = position + 1;
+                }
             }
         } catch (error) {
             uploadError = error instanceof Error ? error.message : 'File gagal diunggah.';
@@ -176,10 +180,11 @@
             .filter((file): file is File => file !== null);
 
         if (files.length === 0) return false;
+        const insertionPosition = editor?.state.selection.from;
         event.preventDefault();
         const pastedText = event.clipboardData?.getData('text/plain');
         if (pastedText) editor?.chain().focus().insertContent(pastedText).run();
-        void insertFiles(files);
+        void insertFiles(files, insertionPosition === undefined ? undefined : insertionPosition + (pastedText?.length ?? 0));
 
         return true;
     }
@@ -346,7 +351,7 @@
             <span class="flex-1"></span>
             <Button type="button" variant="ghost" size="icon" class="size-8 shrink-0 text-muted-foreground hover:text-destructive" aria-label="Kosongkan deskripsi" title="Kosongkan deskripsi" onclick={clearContent}><TrashCan class="size-4" aria-hidden="true" /></Button>
         </div>
-        {#if selectedMentionIds.length > 0}<div class="flex flex-wrap gap-1.5 border-b border-border/70 px-3 py-2" aria-label="Orang yang ditandai">{#each selectedMentionIds as id (id)}{@const member = [...members, ...mentionedUsers].find((person) => String(person.id) === id)}{#if member}<span class="inline-flex min-h-7 items-center gap-1 rounded-md bg-muted px-2 text-xs"><span>@{member.name}</span><Button type="button" variant="ghost" size="icon" class="size-5" aria-label={`Hapus tag ${member.name}`} onclick={() => removeMention(id)}>×</Button></span>{/if}{/each}</div>{/if}
+        {#if selectedMentionIds.length > 0}<div class="flex flex-wrap gap-1.5 border-b border-border/70 px-3 py-2" aria-label="Orang yang ditandai">{#each selectedMentionIds as id (id)}{@const member = [...members, ...mentionedUsers].find((person) => String(person.id) === id)}{#if member}<span class="inline-flex min-h-7 items-center gap-1 rounded-md bg-muted px-2 text-xs"><UserAvatar user={member} size="size-5" /><Button type="button" variant="ghost" size="icon" class="size-5" aria-label={`Hapus tag ${member.name}`} onclick={() => removeMention(id)}>×</Button></span>{/if}{/each}</div>{/if}
         <input type="hidden" name="description" value={serialized} />
         <input type="hidden" name="mentioned_user_ids_present" value="1" />
         {#each selectedMentionIds as id}<input type="hidden" name="mentioned_user_ids[]" value={id} />{/each}
@@ -390,7 +395,7 @@
         </div>
     {/if}
  </div>{/if}
-{#if readonly && mentionedUsers.length > 0}<p class="mt-3 text-xs text-muted-foreground"><span class="font-medium">Ditandai:</span> {mentionedUsers.map((member) => member.name).join(', ')}</p>{/if}
+{#if readonly && mentionedUsers.length > 0}<div class="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground" aria-label="Orang yang ditandai"><span class="font-medium">Ditandai:</span>{#each mentionedUsers as member (member.id)}<UserAvatar user={member} size="size-5" class="rounded bg-muted px-1.5 py-0.5" />{/each}</div>{/if}
 {#if uploadError}<p class="mt-2 text-xs text-destructive" role="alert">{uploadError}</p>{/if}
 
 <style>
