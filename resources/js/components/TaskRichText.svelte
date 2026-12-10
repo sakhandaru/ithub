@@ -3,9 +3,8 @@
     import { Editor, Mark, Node, type JSONContent } from '@tiptap/core';
     import StarterKit from '@tiptap/starter-kit';
     import Placeholder from '@tiptap/extension-placeholder';
-    import Add from 'carbon-icons-svelte/lib/Add.svelte';
+    import Attachment from 'carbon-icons-svelte/lib/Attachment.svelte';
     import Code from 'carbon-icons-svelte/lib/Code.svelte';
-    import FaceSatisfied from 'carbon-icons-svelte/lib/FaceSatisfied.svelte';
     import ListBulleted from 'carbon-icons-svelte/lib/ListBulleted.svelte';
     import ListNumbered from 'carbon-icons-svelte/lib/ListNumbered.svelte';
     import Quotes from 'carbon-icons-svelte/lib/Quotes.svelte';
@@ -14,6 +13,7 @@
     import TextUnderline from 'carbon-icons-svelte/lib/TextUnderline.svelte';
     import TrashCan from 'carbon-icons-svelte/lib/TrashCan.svelte';
     import { Button } from '@/components/ui/button';
+    import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select';
     import UserAvatar from '@/components/UserAvatar.svelte';
     import { avatarColor } from '@/lib/avatar-color';
     import { getInitials } from '@/lib/initials';
@@ -61,6 +61,7 @@
     let uploading = $state(false);
     let uploadError = $state('');
     let selectionVersion = $state(0);
+    let blockStyle = $state('paragraph');
     let saveState = $state<'pending' | 'saving' | 'saved'>('saved');
     let saveTimer: ReturnType<typeof setTimeout> | undefined;
     let needsSaveAfterPendingWork = false;
@@ -99,11 +100,31 @@
     }
 
     function setBlock(value: string): void {
+        blockStyle = value;
         if (value === 'paragraph') {
             editor?.chain().focus().setParagraph().run();
         } else {
             editor?.chain().focus().setHeading({ level: Number(value) as 1 | 2 | 3 }).run();
         }
+    }
+
+    function syncBlockStyle(activeEditor: Editor): void {
+        blockStyle = activeEditor.isActive('heading', { level: 1 })
+            ? '1'
+            : activeEditor.isActive('heading', { level: 2 })
+              ? '2'
+              : activeEditor.isActive('heading', { level: 3 })
+                ? '3'
+                : 'paragraph';
+    }
+
+    function insertCodeBlockBelow(): void {
+        if (!editor) return;
+
+        const selectionStart = editor.state.selection.$from;
+        const position = selectionStart.depth > 0 ? selectionStart.after(selectionStart.depth) : selectionStart.pos;
+
+        editor.chain().focus().insertContentAt(position, { type: 'codeBlock' }).setTextSelection(position + 1).run();
     }
 
     function clearContent(): void {
@@ -374,6 +395,7 @@
             },
             onSelectionUpdate: ({ editor: activeEditor }) => {
                 selectionVersion++;
+                syncBlockStyle(activeEditor);
                 updateMentionMenu(activeEditor);
             },
         });
@@ -387,11 +409,18 @@
 {#if !readonly}
     <div class="overflow-hidden rounded-lg border border-border/80 bg-background focus-within:border-ring/70 focus-within:ring-2 focus-within:ring-ring/15">
         <div class="flex min-w-0 items-center gap-1 overflow-x-auto border-b border-border/70 px-2 py-1.5" role="toolbar" aria-label="Format deskripsi Task">
-            {#if uploadFile}<label class="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-within:ring-2 focus-within:ring-ring" aria-label="Lampirkan file" title={uploading ? 'Mengunggah file…' : 'Lampirkan file'} aria-busy={uploading}><Add class="size-5" aria-hidden="true" /><input type="file" accept=".csv,.doc,.docx,.jpeg,.jpg,.pdf,.png,.txt,.webp,.xls,.xlsx" multiple class="sr-only" disabled={uploading} onchange={(event) => { void insertFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} /></label>{/if}
-            <label class="sr-only" for="task-description-block-style">Gaya teks</label>
-            <select id="task-description-block-style" class="h-8 shrink-0 rounded-md border border-border/70 bg-muted/35 px-2 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring" value="paragraph" onchange={(event) => setBlock(event.currentTarget.value)}>
-                <option value="paragraph">Body 1</option><option value="1">Heading 1</option><option value="2">Heading 2</option><option value="3">Heading 3</option>
-            </select>
+            {#if uploadFile}<label class="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-within:ring-2 focus-within:ring-ring" aria-label="Lampirkan file" title={uploading ? 'Mengunggah file…' : 'Lampirkan file'} aria-busy={uploading}><Attachment class="size-5" aria-hidden="true" /><input type="file" accept=".csv,.doc,.docx,.jpeg,.jpg,.pdf,.png,.txt,.webp,.xls,.xlsx" multiple class="sr-only" disabled={uploading} onchange={(event) => { void insertFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} /></label>{/if}
+            <Select value={blockStyle} onValueChange={setBlock}>
+                <SelectTrigger id="task-description-block-style" aria-label="Gaya teks" class="h-8 w-36 shrink-0 justify-between border-transparent bg-transparent px-2 text-sm shadow-none hover:bg-muted/50 focus:ring-2">
+                    <span class={blockStyle === '1' ? 'text-base font-semibold' : blockStyle === '2' ? 'text-sm font-semibold' : blockStyle === '3' ? 'text-sm font-medium' : 'text-sm'}>{blockStyle === '1' ? 'Heading 1' : blockStyle === '2' ? 'Heading 2' : blockStyle === '3' ? 'Heading 3' : 'Paragraf'}</span>
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="paragraph"><span class="text-sm">Paragraf</span></SelectItem>
+                    <SelectItem value="1"><span class="text-lg font-semibold">Heading 1</span></SelectItem>
+                    <SelectItem value="2"><span class="text-base font-semibold">Heading 2</span></SelectItem>
+                    <SelectItem value="3"><span class="text-sm font-semibold">Heading 3</span></SelectItem>
+                </SelectContent>
+            </Select>
             <span class="mx-1 h-6 w-px shrink-0 bg-border/70" aria-hidden="true"></span>
             <Button type="button" variant="ghost" size="icon" class={`size-8 shrink-0 ${isActive('bold') ? 'bg-accent text-accent-foreground' : ''}`} aria-label="Tebal" title="Tebal" aria-pressed={isActive('bold')} onclick={() => editor?.chain().focus().toggleBold().run()}><TextBold class="size-4" aria-hidden="true" /></Button>
             <Button type="button" variant="ghost" size="icon" class={`size-8 shrink-0 ${isActive('italic') ? 'bg-accent text-accent-foreground' : ''}`} aria-label="Miring" title="Miring" aria-pressed={isActive('italic')} onclick={() => editor?.chain().focus().toggleItalic().run()}><TextItalic class="size-4" aria-hidden="true" /></Button>
@@ -400,12 +429,13 @@
             <Button type="button" variant="ghost" size="icon" class={`size-8 shrink-0 ${isActive('bulletList') ? 'bg-accent text-accent-foreground' : ''}`} aria-label="Daftar berpoin" title="Daftar berpoin" aria-pressed={isActive('bulletList')} onclick={() => editor?.chain().focus().toggleBulletList().run()}><ListBulleted class="size-4" aria-hidden="true" /></Button>
             <Button type="button" variant="ghost" size="icon" class={`size-8 shrink-0 ${isActive('orderedList') ? 'bg-accent text-accent-foreground' : ''}`} aria-label="Daftar bernomor" title="Daftar bernomor" aria-pressed={isActive('orderedList')} onclick={() => editor?.chain().focus().toggleOrderedList().run()}><ListNumbered class="size-4" aria-hidden="true" /></Button>
             <Button type="button" variant="ghost" size="icon" class={`size-8 shrink-0 ${isActive('blockquote') ? 'bg-accent text-accent-foreground' : ''}`} aria-label="Kutipan" title="Kutipan" aria-pressed={isActive('blockquote')} onclick={() => editor?.chain().focus().toggleBlockquote().run()}><Quotes class="size-4" aria-hidden="true" /></Button>
-            <Button type="button" variant="ghost" size="icon" class={`size-8 shrink-0 ${isActive('codeBlock') ? 'bg-accent text-accent-foreground' : ''}`} aria-label="Blok kode" title="Blok kode" aria-pressed={isActive('codeBlock')} onclick={() => editor?.chain().focus().toggleCodeBlock().run()}><Code class="size-4" aria-hidden="true" /></Button>
+            <Button type="button" variant="ghost" size="icon" class="size-8 shrink-0" aria-label="Sisipkan blok kode di bawah" title="Sisipkan blok kode di bawah" onclick={insertCodeBlockBelow}><Code class="size-4" aria-hidden="true" /></Button>
             <span class="mx-1 h-6 w-px shrink-0 bg-border/70" aria-hidden="true"></span>
             <Button type="button" variant="ghost" size="icon" class="size-8 shrink-0" aria-label="Tambah tautan" title="Tambah tautan" onclick={addLink}><span class="text-xs font-semibold underline" aria-hidden="true">URL</span></Button>
             <span class="flex-1"></span>
             <Button type="button" variant="ghost" size="icon" class="size-8 shrink-0 text-muted-foreground hover:text-destructive" aria-label="Kosongkan deskripsi" title="Kosongkan deskripsi" onclick={clearContent}><TrashCan class="size-4" aria-hidden="true" /></Button>
         </div>
+        <input type="hidden" name="_autosave" value="1" />
         <input type="hidden" name="description" value={serialized} />
         <input type="hidden" name="mentioned_user_ids_present" value="1" />
         {#each selectedMentionIds as id}<input type="hidden" name="mentioned_user_ids[]" value={id} />{/each}
@@ -421,12 +451,6 @@
                     {:else}<p class="px-3 py-2 text-xs text-muted-foreground">Tidak ada anggota yang cocok.</p>{/each}
                 </div>
             {/if}
-        </div>
-        <div class="flex min-h-12 items-center gap-1 border-t border-border/70 px-2 py-1.5">
-            <Button type="button" variant="ghost" size="icon" class="size-8 shrink-0 text-muted-foreground" aria-label="Sisipkan emoji senyum" title="Sisipkan emoji" onclick={() => editor?.chain().focus().insertContent('🙂').run()}><FaceSatisfied class="size-4" aria-hidden="true" /></Button>
-            <Button type="button" variant="ghost" size="icon" class="size-8 shrink-0 font-medium text-muted-foreground" aria-label="Tandai anggota" title="Tandai anggota" onclick={() => editor?.chain().focus().insertContent('@').run()}>@</Button>
-            <span class="flex-1"></span>
-            <span class="px-2 text-xs text-muted-foreground" role="status" aria-live="polite">{#if uploading}Mengunggah file…{:else if saving || saveState === 'saving'}Menyimpan…{:else if saveState === 'pending'}Menyimpan otomatis…{:else}Tersimpan otomatis{/if}</span>
         </div>
     </div>
 {/if}
@@ -452,6 +476,9 @@
     :global(.task-rich-text h1) { margin: 0.75rem 0 0.35rem; font-size: 1.25rem; font-weight: 650; line-height: 1.35; }
     :global(.task-rich-text h2) { margin: 0.7rem 0 0.3rem; font-size: 1.1rem; font-weight: 600; line-height: 1.4; }
     :global(.task-rich-text h3) { margin: 0.65rem 0 0.25rem; font-size: 1rem; font-weight: 600; line-height: 1.45; }
+    :global(.task-rich-text blockquote) { margin: 0.65rem 0; border-left: 3px solid var(--primary); border-radius: 0 0.35rem 0.35rem 0; background: var(--muted); padding: 0.5rem 0.75rem; color: var(--muted-foreground); }
+    :global(.task-rich-text pre) { overflow-x: auto; margin: 0.75rem 0; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--muted); padding: 0.75rem 0.9rem; color: var(--foreground); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8125rem; line-height: 1.6; }
+    :global(.task-rich-text pre code) { display: block; min-height: 1.6em; white-space: pre; }
     :global(.task-rich-text ul) { list-style: disc; padding-left: 1.5rem; }
     :global(.task-rich-text ol) { list-style: decimal; padding-left: 1.5rem; }
     :global(.task-rich-text a:not([data-task-file])) { color: var(--primary); text-decoration: underline; }

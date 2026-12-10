@@ -389,7 +389,9 @@ class TaskController extends Controller
     public function update(UpdateTaskRequest $request, Workspace $workspace, Project $project, Task $task, UpdateTask $updateTask): RedirectResponse
     {
         $updateTask->handle($request->user(), $task, $request->validated());
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Task berhasil diperbarui.']);
+        if (! $request->boolean('_autosave')) {
+            Inertia::flash('toast', ['type' => 'success', 'message' => 'Task berhasil diperbarui.']);
+        }
 
         return back();
     }
