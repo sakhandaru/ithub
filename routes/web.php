@@ -37,6 +37,7 @@ use App\Http\Controllers\TaskBlockerController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\TaskRelationController;
 use App\Http\Controllers\TaskTransitionController;
+use App\Http\Controllers\TutorialController;
 use App\Http\Controllers\UnitAnalyticsController;
 use App\Http\Controllers\UnitController;
 use App\Http\Controllers\UnitLeadController;
@@ -59,7 +60,16 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware(array_merge(['auth'], config('fortify.email_verification') ? ['verified'] : []))->group(function () {
-    Route::get('guide', fn () => Inertia\Inertia::render('Guide'))->name('guide');
+    Route::get('guide', [TutorialController::class, 'guide'])->name('guide');
+    Route::get('guide/manage', [TutorialController::class, 'manage'])->name('guide.manage');
+    Route::get('guide/manage/create', [TutorialController::class, 'create'])->name('guide.manage.create');
+    Route::post('guide/manage', [TutorialController::class, 'store'])->name('guide.manage.store');
+    Route::get('guide/manage/{tutorial:slug}/edit', [TutorialController::class, 'edit'])->name('guide.manage.edit');
+    Route::put('guide/manage/{tutorial:slug}', [TutorialController::class, 'update'])->name('guide.manage.update');
+    Route::delete('guide/manage/{tutorial:slug}', [TutorialController::class, 'destroy'])->name('guide.manage.destroy');
+    Route::get('guide/tutorials/{tutorial:slug}', [TutorialController::class, 'show'])->name('guide.tutorials.show');
+    Route::post('guide/tutorials/{tutorial:slug}/chapters/{chapter}/completion', [TutorialController::class, 'complete'])->scopeBindings()->name('guide.tutorials.chapters.complete');
+    Route::delete('guide/tutorials/{tutorial:slug}/chapters/{chapter}/completion', [TutorialController::class, 'reopen'])->scopeBindings()->name('guide.tutorials.chapters.reopen');
     Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::get('meetings', [MeetingController::class, 'index'])->name('meetings.index');
     Route::get('meetings/create', [MeetingController::class, 'create'])->name('meetings.create');
@@ -173,6 +183,7 @@ Route::middleware(array_merge(['auth'], config('fortify.email_verification') ? [
             Route::post('tasks/{task}/comments', [CommentController::class, 'store'])->name('tasks.comments.store');
             Route::delete('tasks/{task}/comments/{comment}', [CommentController::class, 'destroy'])->name('tasks.comments.destroy');
             Route::post('tasks/{task}/attachments', [AttachmentController::class, 'store'])->name('tasks.attachments.store');
+            Route::get('tasks/{task}/attachments/{attachment}/preview', [AttachmentController::class, 'preview'])->name('tasks.attachments.preview');
             Route::get('tasks/{task}/attachments/{attachment}', [AttachmentController::class, 'download'])->name('tasks.attachments.download');
             Route::delete('tasks/{task}/attachments/{attachment}', [AttachmentController::class, 'destroy'])->name('tasks.attachments.destroy');
         });

@@ -34,6 +34,32 @@ test('project commenter can upload and download a private attachment', function 
         ->assertOk();
 });
 
+test('rich text can upload an image and preview it through the task attachment endpoint', function () {
+    Storage::fake('attachments');
+    $owner = User::factory()->create();
+    $workspace = app(CreateWorkspace::class)->handle($owner, 'Engineering', 'Asia/Jakarta');
+    $project = app(CreateProject::class)->handle($owner, $workspace, [
+        'name' => 'Portal Internal', 'identifier' => 'PORTAL', 'unit_id' => $workspace->units->first()->id,
+        'visibility' => 'workspace', 'status' => 'active',
+    ]);
+    $task = app(CreateTask::class)->handle($owner, $project, ['title' => 'Tambah screenshot']);
+
+    $upload = $this->actingAs($owner)->postJson(route('workspaces.projects.tasks.attachments.store', [$workspace, $project, $task]), [
+        'file' => UploadedFile::fake()->image('screenshot.png'),
+    ]);
+
+    $upload->assertCreated()
+        ->assertJsonPath('attachment.original_name', 'screenshot.png')
+        ->assertJsonPath('attachment.mime_type', 'image/png');
+
+    $this->get($upload->json('attachment.preview_url'))->assertOk()->assertHeader('Content-Type', 'image/png');
+    $this->assertDatabaseHas('attachments', [
+        'task_id' => $task->id,
+        'original_name' => 'screenshot.png',
+        'mime_type' => 'image/png',
+    ]);
+});
+
 test('unsupported attachment extensions are rejected', function () {
     Storage::fake('attachments');
     $owner = User::factory()->create();

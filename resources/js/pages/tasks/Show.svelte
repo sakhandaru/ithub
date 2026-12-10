@@ -13,15 +13,13 @@
     import CircleAlert from 'carbon-icons-svelte/lib/WarningAlt.svelte';
     import CircleDashed from 'carbon-icons-svelte/lib/CircleDash.svelte';
     import Close from 'carbon-icons-svelte/lib/Close.svelte';
-    import Document from 'carbon-icons-svelte/lib/Document.svelte';
-    import Download from 'carbon-icons-svelte/lib/Download.svelte';
     import Edit from 'carbon-icons-svelte/lib/Edit.svelte';
     import Flag from 'carbon-icons-svelte/lib/Flag.svelte';
     import Grid from 'carbon-icons-svelte/lib/Grid.svelte';
     import LinkIcon from 'carbon-icons-svelte/lib/Link.svelte';
     import Plus from 'carbon-icons-svelte/lib/Add.svelte';
+    import Download from 'carbon-icons-svelte/lib/Download.svelte';
     import TrashCan from 'carbon-icons-svelte/lib/TrashCan.svelte';
-    import ProjectAttachmentController from '@/actions/App/Http/Controllers/ProjectAttachmentController';
     import ProjectController from '@/actions/App/Http/Controllers/ProjectController';
     import TaskController from '@/actions/App/Http/Controllers/TaskController';
     import CommentController from '@/actions/App/Http/Controllers/CommentController';
@@ -32,13 +30,11 @@
     import InputError from '@/components/InputError.svelte';
     import PageHeader from '@/components/PageHeader.svelte';
     import PersonChip from '@/components/PersonChip.svelte';
-    import ProjectMemberTagPicker from '@/components/ProjectMemberTagPicker.svelte';
+    import TaskRichText from '@/components/TaskRichText.svelte';
     import { Badge } from '@/components/ui/badge';
     import { Button } from '@/components/ui/button';
     import { Input } from '@/components/ui/input';
-    import { Label } from '@/components/ui/label';
     import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select';
-    import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
     import { formatDate, formatDateTime } from '@/lib/format-date';
     import { globalHeaderLabels, taskBreadcrumbs } from '@/lib/page-header';
     import { toUrl } from '@/lib/utils';
@@ -61,27 +57,18 @@
         blockers?: Blocker[];
     } = $props();
     let editing = $state(false);
-    let selectedMentionIds = $state<string[]>([]);
+    let attachmentUploading = $state(false);
     let relationType = $state('related');
     let relationSearch = $state('');
     let relationTaskId = $state('');
     let relationPickerOpen = $state(false);
-    let previewOpen = $state(false);
-    let previewAttachment = $state<AttachmentItem | null>(null);
-    let selectedFileName = $state('');
     const workspaceTimezone = $derived(page.props.workspaceContext?.active?.timezone);
     const filteredRelatedTasks = $derived(relatedTasks.filter((relatedTask) => `${relatedTask.identifier} ${relatedTask.title}`.toLowerCase().includes(relationSearch.trim().toLowerCase())).slice(0, 8));
-
-    $effect(() => {
-        selectedMentionIds = mentionedUsers.map((member) => String(member.id));
-    });
-
-    function formatSize(size: number): string {
-        if (size < 1024) return `${size} B`;
-        if (size < 1024 * 1024) return `${Math.round(size / 1024)} KB`;
-
-        return `${(size / (1024 * 1024)).toFixed(1)} MB`;
-    }
+    const richTextAttachments = $derived(attachments.map((attachment) => ({
+        ...attachment,
+        download_url: toUrl(AttachmentController.download({ workspace: workspace.id, project: project.id, task: task.id, attachment: attachment.id })),
+        preview_url: attachment.mime_type.startsWith('image/') ? toUrl(AttachmentController.preview({ workspace: workspace.id, project: project.id, task: task.id, attachment: attachment.id })) : null,
+    })));
 
     function statusColor(status: string): string {
         return { backlog: 'text-slate-600 dark:text-slate-300', in_progress: 'text-amber-600 dark:text-amber-300', review: 'text-violet-600 dark:text-violet-300', done: 'text-emerald-600 dark:text-emerald-300', blocked: 'text-rose-600 dark:text-rose-300', canceled: 'text-slate-600 dark:text-slate-300' }[status] ?? 'text-muted-foreground';
@@ -91,9 +78,22 @@
         return { urgent: 'text-rose-600 dark:text-rose-300', high: 'text-orange-600 dark:text-orange-300', medium: 'text-amber-600 dark:text-amber-300', low: 'text-sky-600 dark:text-sky-300' }[priority] ?? 'text-muted-foreground';
     }
 
-    function openAttachmentPreview(attachment: AttachmentItem): void {
-        previewAttachment = attachment;
-        previewOpen = true;
+    async function uploadTaskFile(file: File): Promise<{ id: string; original_name: string; mime_type: string; size: number; download_url: string; preview_url: string | null }> {
+        const formData = new FormData();
+        formData.append('file', file);
+        const xsrfToken = decodeURIComponent(document.cookie.split('; ').find((cookie) => cookie.startsWith('XSRF-TOKEN='))?.slice('XSRF-TOKEN='.length) ?? '');
+        const response = await fetch(toUrl(AttachmentController.store({ workspace: workspace.id, project: project.id, task: task.id })), {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { Accept: 'application/json', 'X-XSRF-TOKEN': xsrfToken },
+            body: formData,
+        });
+        const result = await response.json() as { message?: string; attachment?: { id: string; original_name: string; mime_type: string; size: number; download_url: string; preview_url: string | null } };
+        if (!response.ok || !result.attachment) {
+            throw new Error(result.message ?? 'File gagal diunggah.');
+        }
+
+        return result.attachment;
     }
 </script>
 
@@ -125,34 +125,34 @@
     {#if project.archived_at}<div class="mx-5 mt-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100" role="status">Project diarsipkan. Task bersifat read-only.</div>{/if}
 
     <main class="grid w-full min-w-0 max-w-full gap-3 px-5 sm:px-7">
-        <section class="border-b border-border/70 py-5" aria-labelledby="description-heading">
-            <div class="flex items-center justify-between gap-3"><h2 id="description-heading" class="text-sm font-semibold">Deskripsi</h2></div>
+        <section class="rounded-lg border border-border/70 bg-card p-4" aria-labelledby="description-heading">
+            <h2 id="description-heading" class="text-sm font-semibold">Deskripsi</h2>
             {#if canUpdate && editing}
-                <Form {...TaskController.update.form({ workspace: workspace.id, project: project.id, task: task.id })} class="mt-4 grid gap-4">
+                <Form {...TaskController.update.form({ workspace: workspace.id, project: project.id, task: task.id })} class="mt-3 grid gap-4">
                     {#snippet children({ errors, processing })}
-                        <div class="grid gap-2"><Label for="task-title">Judul</Label><Input id="task-title" name="title" value={task.title} required maxlength={200} /><InputError message={errors.title} /></div>
-                        <div class="grid gap-2"><Label for="task-description">Deskripsi</Label><textarea id="task-description" name="description" rows={6} class="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">{task.description ?? ''}</textarea><InputError message={errors.description} /></div>
-                        <div class="grid gap-2"><Label for="task-expected-outcome">Hasil yang diharapkan</Label><textarea id="task-expected-outcome" name="expected_outcome" rows={3} class="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">{task.expected_outcome ?? ''}</textarea><InputError message={errors.expected_outcome} /></div>
-                        <div class="grid gap-3 sm:grid-cols-2"><select name="priority" value={task.priority ?? ''} class="h-9 rounded-md border border-input bg-background px-2 text-xs"><option value="">Tanpa priority</option>{#each priorities as priority (priority.value)}<option value={priority.value}>{priority.label}</option>{/each}</select><label class="grid gap-1 text-xs text-muted-foreground">Deadline<Input name="due_date" type="date" value={task.due_date ?? ''} class="h-9 text-xs" /></label></div>
-                        <div class="flex justify-end"><Button type="submit" size="sm" disabled={processing}>{processing ? 'Menyimpan...' : 'Simpan perubahan'}</Button></div>
+                        <label class="grid gap-1 text-xs font-medium">Judul Task<Input name="title" value={task.title} required maxlength={200} class="text-sm" /></label>
+                        <InputError message={errors.title} />
+                        <TaskRichText value={task.description ?? ''} mentionedUsers={mentionedUsers} members={taggableMembers} uploadFile={canAttach ? uploadTaskFile : undefined} onUploadStateChange={(uploading) => { attachmentUploading = uploading; }} />
+                        <InputError message={errors.description} />
+                        <label class="grid gap-1 text-xs font-medium">Hasil yang diharapkan<textarea name="expected_outcome" rows={2} class="resize-y rounded-md border border-input bg-background px-3 py-2 text-sm" placeholder="Belum ditentukan.">{task.expected_outcome ?? ''}</textarea></label>
+                        <div class="grid gap-3 sm:grid-cols-2"><label class="grid gap-1 text-xs font-medium">Prioritas<select name="priority" value={task.priority ?? ''} class="h-9 rounded-md border border-input bg-background px-2 text-xs"><option value="">Tanpa prioritas</option>{#each priorities as priority (priority.value)}<option value={priority.value}>{priority.label}</option>{/each}</select></label><label class="grid gap-1 text-xs font-medium">Deadline<Input name="due_date" type="date" value={task.due_date ?? ''} class="h-9 text-xs" /></label></div>
+                        <div class="flex justify-end"><Button type="submit" size="sm" disabled={processing || attachmentUploading}>{processing ? 'Menyimpan...' : attachmentUploading ? 'Mengunggah file…' : 'Simpan perubahan'}</Button></div>
                     {/snippet}
                 </Form>
             {:else}
-                <p class="mt-3 whitespace-pre-wrap text-sm leading-6 text-foreground/80">{task.description ?? 'Belum ada deskripsi.'}</p>
-                <div class="mt-5"><p class="text-xs font-medium text-muted-foreground">Hasil yang diharapkan</p><p class="mt-1 whitespace-pre-wrap text-sm leading-6 text-foreground/80">{task.expected_outcome ?? 'Belum ditentukan.'}</p></div>
+                <TaskRichText value={task.description ?? ''} mentionedUsers={mentionedUsers} readonly />
+                <div class="mt-4 border-t border-border/70 pt-3"><p class="text-xs font-medium text-muted-foreground">Hasil yang diharapkan</p><p class="mt-1 whitespace-pre-wrap text-sm leading-6 text-foreground/80">{task.expected_outcome ?? 'Belum ditentukan.'}</p></div>
+                {#if canAttach && !canUpdate}<Form {...AttachmentController.store.form({ workspace: workspace.id, project: project.id, task: task.id })} class="mt-3" enctype="multipart/form-data"><label class="flex min-h-10 cursor-pointer items-center rounded-md border border-dashed border-border/80 px-3 text-xs text-muted-foreground hover:bg-muted/30">Pilih file untuk dilampirkan<Input name="file" type="file" class="sr-only" onchange={(event) => event.currentTarget.form?.requestSubmit()} /></label></Form>{/if}
             {/if}
-        </section>
-
-        <section class="border-b border-border/70 py-4" aria-labelledby="mentioned-users-heading">
-            <h2 id="mentioned-users-heading" class="sr-only">Ditandai</h2>
-            {#if canUpdate}
-                <Form {...TaskController.update.form({ workspace: workspace.id, project: project.id, task: task.id })} class="grid gap-2" onSuccess={() => {}}>
-                    <input type="hidden" name="mentioned_user_ids_present" value="1" />
-                    <ProjectMemberTagPicker members={taggableMembers} bind:selectedIds={selectedMentionIds} label="Ditandai" />
-                    <div class="flex justify-end"><Button type="submit" size="sm">Simpan</Button></div>
-                </Form>
-            {:else}
-                <ProjectMemberTagPicker members={mentionedUsers} bind:selectedIds={selectedMentionIds} label="Ditandai" editable={false} />
+            {#if attachments.length > 0}
+                <details class="mt-4 border-t border-border/70 pt-3">
+                    <summary class="cursor-pointer text-xs font-medium">Kelola file terlampir ({attachments.length})</summary>
+                    <ul class="mt-2 grid gap-1">
+                        {#each richTextAttachments as attachment (attachment.id)}
+                            <li class="flex min-w-0 items-center justify-between gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-muted/40"><a href={attachment.download_url} class="min-w-0 truncate underline-offset-2 hover:underline">{attachment.original_name}</a>{#if canUpdate}<Form {...AttachmentController.destroy.form({ workspace: workspace.id, project: project.id, task: task.id, attachment: attachment.id })}><Button type="submit" variant="ghost" size="icon" class="size-7 shrink-0" aria-label={`Hapus ${attachment.original_name}`} title="Hapus"><TrashCan class="size-3.5" aria-hidden="true" /></Button></Form>{:else}<a href={attachment.download_url} class="inline-flex size-7 shrink-0 items-center justify-center" aria-label={`Unduh ${attachment.original_name}`}><Download class="size-3.5" aria-hidden="true" /></a>{/if}</li>
+                        {/each}
+                    </ul>
+                </details>
             {/if}
         </section>
 
@@ -160,16 +160,6 @@
             <div class="flex items-center justify-between gap-3"><div><h2 id="blockers-heading" class="text-sm font-semibold">Blocker</h2><p class="mt-1 text-xs text-muted-foreground">Catat hambatan sebagai antrean bantuan, bukan hanya status.</p></div><span class="rounded-full bg-muted px-2 py-1 text-[11px] text-muted-foreground">{blockers.filter((blocker) => blocker.status === 'active').length} aktif</span></div>
             {#if blockers.length > 0}<div class="mt-3 grid gap-2">{#each blockers as blocker (blocker.id)}<article class="rounded-md border border-border/70 p-3 {blocker.status === 'resolved' ? 'opacity-70' : ''}"><div class="flex items-start justify-between gap-3"><div><div class="flex items-center gap-2"><span class="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{blocker.type}</span><span class="rounded-full px-2 py-0.5 text-[11px] {blocker.status === 'active' ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'}">{blocker.status === 'active' ? 'Aktif' : 'Selesai'}</span></div><p class="mt-1 text-sm">{blocker.description}</p>{#if blocker.help_needed}<p class="mt-1 text-xs text-muted-foreground">Bantuan: {blocker.help_needed}</p>{/if}{#if blocker.waiting_on}<p class="mt-1 text-xs text-muted-foreground">Menunggu: {blocker.waiting_on}</p>{/if}</div>{#if canUpdate && blocker.status === 'active'}<Form {...TaskBlockerController.update.form({ workspace: workspace.id, project: project.id, blocker: blocker.id })}><input type="hidden" name="status" value="resolved" /><input type="hidden" name="resolution_note" value="Diselesaikan dari detail Task." /><Button type="submit" variant="outline" size="sm" class="shrink-0">Selesaikan</Button></Form>{/if}</div></article>{/each}</div>{/if}
             {#if canUpdate && blockers.filter((blocker) => blocker.status === 'active').length === 0}<Form {...TaskBlockerController.store.form({ workspace: workspace.id, project: project.id, task: task.id })} class="mt-4 grid gap-3 border-t border-border/70 pt-4"><div class="grid gap-3 sm:grid-cols-2"><label class="grid gap-1 text-xs font-medium">Tipe<select name="type" class="h-9 rounded-md border border-input bg-background px-2 text-sm"><option value="dependency">Dependency</option><option value="capacity">Kapasitas</option><option value="decision">Keputusan</option><option value="access">Akses</option><option value="other">Lainnya</option></select></label><label class="grid gap-1 text-xs font-medium">Menunggu siapa<input name="waiting_on" class="h-9 rounded-md border border-input bg-background px-2 text-sm" placeholder="Nama / peran / pihak" /></label></div><label class="grid gap-1 text-xs font-medium">Deskripsi<textarea name="description" required rows={2} class="rounded-md border border-input bg-background px-3 py-2 text-sm" placeholder="Apa yang menghambat task ini?" /></label><label class="grid gap-1 text-xs font-medium">Bantuan yang dibutuhkan<textarea name="help_needed" rows={2} class="rounded-md border border-input bg-background px-3 py-2 text-sm" placeholder="Bantuan atau keputusan yang diperlukan" /></label><div class="flex justify-end"><Button type="submit" size="sm">Catat blocker</Button></div></Form>{/if}
-        </section>
-
-        <section class="rounded-lg border border-border/70 bg-card p-4" aria-labelledby="attachments-heading">
-            <div class="flex items-center justify-between gap-3"><div class="flex items-center gap-2"><Document class="size-4 text-muted-foreground" aria-hidden="true" /><h2 id="attachments-heading" class="text-sm font-semibold">Attachment</h2><span class="text-xs text-muted-foreground">{attachments.length}</span></div></div>
-            {#if attachments.length > 0}<div class="mt-3 grid min-w-0 gap-2">{#each attachments as attachment (attachment.id)}<div class="group relative min-w-0 overflow-hidden rounded-md border border-border/70 bg-background transition-colors hover:border-primary/40 hover:bg-muted/20"><button type="button" class="block w-full min-w-0 p-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset" aria-label={`Preview ${attachment.original_name}`} onclick={() => openAttachmentPreview(attachment)}><div class="flex min-w-0 items-center gap-2.5"><span class="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"><Document class="size-4" aria-hidden="true" /></span><span class="min-w-0 pr-10"><span class="block truncate text-xs font-medium">{attachment.original_name}</span><span class="mt-0.5 block truncate text-[11px] text-muted-foreground">{attachment.mime_type} · {formatSize(attachment.size)}</span></span></div></button><div class="absolute right-2 top-2 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100"><a href={toUrl(ProjectAttachmentController.download({ workspace: workspace.id, project: project.id, attachment: attachment.id }))} class="inline-flex size-6 items-center justify-center rounded-md border border-border/70 bg-background text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={`Unduh ${attachment.original_name}`} title="Unduh"><Download class="size-3" aria-hidden="true" /></a>{#if canUpdate}<Form {...AttachmentController.destroy.form({ workspace: workspace.id, project: project.id, task: task.id, attachment: attachment.id })}><Button type="submit" variant="ghost" size="icon" class="size-6 border border-border/70 bg-background text-muted-foreground hover:bg-muted hover:text-destructive" aria-label={`Hapus ${attachment.original_name}`} title="Hapus"><TrashCan class="size-3" aria-hidden="true" /></Button></Form>{/if}</div></div>{/each}</div>{:else}<p class="mt-3 text-sm text-muted-foreground">Belum ada attachment.</p>{/if}
-            {#if canAttach}<Form {...AttachmentController.store.form({ workspace: workspace.id, project: project.id, task: task.id })} class="mt-3" enctype="multipart/form-data" onSuccess={() => { selectedFileName = ''; }}>
-                {#snippet children({ processing })}
-                    <label class="flex min-h-9 cursor-pointer items-center gap-2 rounded-md border border-dashed border-border/80 bg-muted/20 px-3 text-xs text-muted-foreground transition-colors hover:border-primary/50 hover:bg-muted/40" aria-busy={processing}><Document class="size-3.5 shrink-0" aria-hidden="true" /><span class="truncate">{processing ? 'Mengunggah...' : selectedFileName || 'Pilih file untuk mengunggah'}</span><Input name="file" type="file" class="sr-only" disabled={processing} onchange={(event) => { const input = event.currentTarget as HTMLInputElement; selectedFileName = input.files?.[0]?.name ?? ''; input.form?.requestSubmit(); }} /></label>
-                {/snippet}
-            </Form>{/if}
         </section>
 
         <details class="group w-full min-w-0 max-w-full rounded-lg border border-border/70 bg-card p-4" open>
@@ -191,26 +181,3 @@
         </details>
     </main>
 </div>
-
-<Dialog bind:open={previewOpen}>
-    <DialogContent class="max-h-[92vh] max-w-5xl overflow-hidden border-border bg-background p-0 shadow-lg">
-        {#if previewAttachment}
-            <div class="flex items-center justify-between gap-4 border-b border-border/70 px-5 py-4 sm:px-6">
-                <div class="min-w-0">
-                    <DialogTitle class="truncate text-base font-semibold">{previewAttachment.original_name}</DialogTitle>
-                    <DialogDescription class="mt-1 text-xs">{previewAttachment.mime_type} · {formatSize(previewAttachment.size)}</DialogDescription>
-                </div>
-                <a href={toUrl(ProjectAttachmentController.download({ workspace: workspace.id, project: project.id, attachment: previewAttachment.id }))} class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border/80 px-2.5 text-xs font-medium hover:bg-muted"><Download class="size-3.5" aria-hidden="true" />Unduh</a>
-            </div>
-            <div class="flex min-h-[24rem] items-center justify-center bg-muted/20 p-4 sm:min-h-[32rem] sm:p-6">
-                {#if previewAttachment.mime_type.startsWith('image/')}
-                    <img src={toUrl(ProjectAttachmentController.preview({ workspace: workspace.id, project: project.id, attachment: previewAttachment.id }))} alt={previewAttachment.original_name} class="max-h-[68vh] max-w-full rounded-md object-contain shadow-sm" />
-                {:else if previewAttachment.mime_type === 'application/pdf' || previewAttachment.mime_type.startsWith('text/')}
-                    <iframe src={toUrl(ProjectAttachmentController.preview({ workspace: workspace.id, project: project.id, attachment: previewAttachment.id }))} title={`Preview ${previewAttachment.original_name}`} class="h-[68vh] w-full rounded-md border border-border/70 bg-background"></iframe>
-                {:else}
-                    <div class="max-w-sm text-center"><Document class="mx-auto size-10 text-muted-foreground" aria-hidden="true" /><p class="mt-3 text-sm font-medium">Preview belum tersedia</p><p class="mt-1 text-xs leading-5 text-muted-foreground">Format ini belum dapat ditampilkan langsung. Unduh berkas untuk membukanya.</p></div>
-                {/if}
-            </div>
-        {/if}
-    </DialogContent>
-</Dialog>
