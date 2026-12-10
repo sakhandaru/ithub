@@ -9,7 +9,6 @@
     import ListBulleted from 'carbon-icons-svelte/lib/ListBulleted.svelte';
     import ListNumbered from 'carbon-icons-svelte/lib/ListNumbered.svelte';
     import Quotes from 'carbon-icons-svelte/lib/Quotes.svelte';
-    import Send from 'carbon-icons-svelte/lib/Send.svelte';
     import TextBold from 'carbon-icons-svelte/lib/TextBold.svelte';
     import TextItalic from 'carbon-icons-svelte/lib/TextItalic.svelte';
     import TextUnderline from 'carbon-icons-svelte/lib/TextUnderline.svelte';
@@ -62,6 +61,36 @@
     let uploading = $state(false);
     let uploadError = $state('');
     let selectionVersion = $state(0);
+    let saveState = $state<'pending' | 'saving' | 'saved'>('saved');
+    let saveTimer: ReturnType<typeof setTimeout> | undefined;
+    let needsSaveAfterPendingWork = false;
+
+    function scheduleSave(): void {
+        if (readonly) return;
+        saveState = 'pending';
+        if (saveTimer) clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => {
+            saveTimer = undefined;
+            if (uploading || saving) {
+                needsSaveAfterPendingWork = true;
+                return;
+            }
+
+            element?.closest('form')?.requestSubmit();
+        }, 700);
+    }
+
+    $effect(() => {
+        if (saving) {
+            saveState = 'saving';
+        } else if (saveState === 'saving') {
+            saveState = 'saved';
+            if (needsSaveAfterPendingWork) {
+                needsSaveAfterPendingWork = false;
+                scheduleSave();
+            }
+        }
+    });
 
     function isActive(name: string): boolean {
         selectionVersion;
@@ -85,6 +114,7 @@
 
     const TaskMention = Mark.create({
         name: 'taskMention',
+        inclusive: false,
         addAttributes() {
             return { id: { default: null }, label: { default: null }, avatar: { default: null } };
         },
@@ -204,6 +234,10 @@
             uploadError = error instanceof Error ? error.message : 'File gagal diunggah.';
         } finally {
             uploading = false;
+            if (needsSaveAfterPendingWork && !saving) {
+                needsSaveAfterPendingWork = false;
+                scheduleSave();
+            }
         }
     }
 
@@ -251,7 +285,7 @@
             type: 'text',
             text: member.name,
             marks: [{ type: 'taskMention', attrs: { id: String(member.id), label: member.name, avatar: member.avatar ?? null } }],
-        }).insertContent(' ').run();
+        }).unsetMark('taskMention').insertContent(' ').run();
         mentionMenuOpen = false;
         element?.removeAttribute('aria-activedescendant');
         element?.removeAttribute('aria-autocomplete');
@@ -336,6 +370,7 @@
                 serialized = JSON.stringify(activeEditor.getJSON());
                 syncMentionIds(activeEditor);
                 updateMentionMenu(activeEditor);
+                scheduleSave();
             },
             onSelectionUpdate: ({ editor: activeEditor }) => {
                 selectionVersion++;
@@ -352,6 +387,7 @@
 {#if !readonly}
     <div class="overflow-hidden rounded-lg border border-border/80 bg-background focus-within:border-ring/70 focus-within:ring-2 focus-within:ring-ring/15">
         <div class="flex min-w-0 items-center gap-1 overflow-x-auto border-b border-border/70 px-2 py-1.5" role="toolbar" aria-label="Format deskripsi Task">
+            {#if uploadFile}<label class="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-within:ring-2 focus-within:ring-ring" aria-label="Lampirkan file" title={uploading ? 'Mengunggah file…' : 'Lampirkan file'} aria-busy={uploading}><Add class="size-5" aria-hidden="true" /><input type="file" accept=".csv,.doc,.docx,.jpeg,.jpg,.pdf,.png,.txt,.webp,.xls,.xlsx" multiple class="sr-only" disabled={uploading} onchange={(event) => { void insertFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} /></label>{/if}
             <label class="sr-only" for="task-description-block-style">Gaya teks</label>
             <select id="task-description-block-style" class="h-8 shrink-0 rounded-md border border-border/70 bg-muted/35 px-2 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring" value="paragraph" onchange={(event) => setBlock(event.currentTarget.value)}>
                 <option value="paragraph">Body 1</option><option value="1">Heading 1</option><option value="2">Heading 2</option><option value="3">Heading 3</option>
@@ -387,11 +423,10 @@
             {/if}
         </div>
         <div class="flex min-h-12 items-center gap-1 border-t border-border/70 px-2 py-1.5">
-            {#if uploadFile}<label class="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-within:ring-2 focus-within:ring-ring" aria-label="Lampirkan file" title={uploading ? 'Mengunggah file…' : 'Lampirkan file'} aria-busy={uploading}><Add class="size-5" aria-hidden="true" /><input type="file" accept=".csv,.doc,.docx,.jpeg,.jpg,.pdf,.png,.txt,.webp,.xls,.xlsx" multiple class="sr-only" disabled={uploading} onchange={(event) => { void insertFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} /></label>{/if}
             <Button type="button" variant="ghost" size="icon" class="size-8 shrink-0 text-muted-foreground" aria-label="Sisipkan emoji senyum" title="Sisipkan emoji" onclick={() => editor?.chain().focus().insertContent('🙂').run()}><FaceSatisfied class="size-4" aria-hidden="true" /></Button>
             <Button type="button" variant="ghost" size="icon" class="size-8 shrink-0 font-medium text-muted-foreground" aria-label="Tandai anggota" title="Tandai anggota" onclick={() => editor?.chain().focus().insertContent('@').run()}>@</Button>
             <span class="flex-1"></span>
-            <Button type="submit" size="sm" class="gap-2" disabled={saving || uploading}>{#if saving}Menyimpan…{:else if uploading}Mengunggah file…{:else}Simpan deskripsi<Send class="size-3.5" aria-hidden="true" />{/if}</Button>
+            <span class="px-2 text-xs text-muted-foreground" role="status" aria-live="polite">{#if uploading}Mengunggah file…{:else if saving || saveState === 'saving'}Menyimpan…{:else if saveState === 'pending'}Menyimpan otomatis…{:else}Tersimpan otomatis{/if}</span>
         </div>
     </div>
 {/if}
