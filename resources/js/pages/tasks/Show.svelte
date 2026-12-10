@@ -12,8 +12,6 @@
     import ChevronDown from 'carbon-icons-svelte/lib/ChevronDown.svelte';
     import CircleAlert from 'carbon-icons-svelte/lib/WarningAlt.svelte';
     import CircleDashed from 'carbon-icons-svelte/lib/CircleDash.svelte';
-    import Close from 'carbon-icons-svelte/lib/Close.svelte';
-    import Edit from 'carbon-icons-svelte/lib/Edit.svelte';
     import Flag from 'carbon-icons-svelte/lib/Flag.svelte';
     import Grid from 'carbon-icons-svelte/lib/Grid.svelte';
     import LinkIcon from 'carbon-icons-svelte/lib/Link.svelte';
@@ -109,7 +107,7 @@
                 <h1 class="mt-1 text-xl font-semibold leading-tight tracking-tight sm:text-2xl">{task.title}</h1>
             </div>
             <div class="flex shrink-0 items-center gap-1">
-                {#if canUpdate}<Button type="button" variant="ghost" size="icon" class="size-9 self-center rounded-md border border-border/70" aria-label={editing ? 'Tutup edit' : 'Edit Task'} title={editing ? 'Tutup edit' : 'Edit Task'} onclick={() => { editing = !editing; }}>{#if editing}<Close class="size-4" aria-hidden="true" />{:else}<Edit class="size-4" aria-hidden="true" />{/if}</Button>{/if}
+                {#if canUpdate}<Button type="button" variant="outline" size="sm" class="self-center" onclick={() => { editing = !editing; }}>{editing ? 'Tutup properti' : 'Edit properti'}</Button>{/if}
             </div>
         </div>
         <div class="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
@@ -124,19 +122,30 @@
 
     {#if project.archived_at}<div class="mx-5 mt-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100" role="status">Project diarsipkan. Task bersifat read-only.</div>{/if}
 
+    {#if canUpdate && editing}
+        <section class="mx-5 mt-4 rounded-lg border border-border/70 bg-card p-4" aria-label="Properti Task">
+            <Form {...TaskController.update.form({ workspace: workspace.id, project: project.id, task: task.id })} class="grid gap-3">
+                {#snippet children({ errors, processing })}
+                    <label class="grid gap-1 text-xs font-medium">Judul Task<Input name="title" value={task.title} required maxlength={200} class="text-sm" /></label>
+                    <InputError message={errors.title} />
+                    <div class="grid gap-3 sm:grid-cols-2"><label class="grid gap-1 text-xs font-medium">Prioritas<select name="priority" value={task.priority ?? ''} class="h-9 rounded-md border border-input bg-background px-2 text-xs"><option value="">Tanpa prioritas</option>{#each priorities as priority (priority.value)}<option value={priority.value}>{priority.label}</option>{/each}</select></label><label class="grid gap-1 text-xs font-medium">Deadline<Input name="due_date" type="date" value={task.due_date ?? ''} class="h-9 text-xs" /></label></div>
+                    <div class="flex justify-end"><Button type="submit" size="sm" disabled={processing}>{processing ? 'Menyimpan…' : 'Simpan properti'}</Button></div>
+                {/snippet}
+            </Form>
+        </section>
+    {/if}
+
     <main class="grid w-full min-w-0 max-w-full gap-3 px-5 sm:px-7">
-        <section class="rounded-lg border border-border/70 bg-card p-4" aria-labelledby="description-heading">
+        <section class="min-w-0 border-b border-border/70 py-4" aria-labelledby="description-heading">
             <h2 id="description-heading" class="text-sm font-semibold">Deskripsi</h2>
-            {#if canUpdate && editing}
-                <Form {...TaskController.update.form({ workspace: workspace.id, project: project.id, task: task.id })} class="mt-3 grid gap-4">
+            {#if canUpdate}
+                <Form {...TaskController.update.form({ workspace: workspace.id, project: project.id, task: task.id })} class="mt-2 grid gap-3">
                     {#snippet children({ errors, processing })}
-                        <label class="grid gap-1 text-xs font-medium">Judul Task<Input name="title" value={task.title} required maxlength={200} class="text-sm" /></label>
-                        <InputError message={errors.title} />
                         <TaskRichText value={task.description ?? ''} mentionedUsers={mentionedUsers} members={taggableMembers} uploadFile={canAttach ? uploadTaskFile : undefined} onUploadStateChange={(uploading) => { attachmentUploading = uploading; }} />
                         <InputError message={errors.description} />
                         <label class="grid gap-1 text-xs font-medium">Hasil yang diharapkan<textarea name="expected_outcome" rows={2} class="resize-y rounded-md border border-input bg-background px-3 py-2 text-sm" placeholder="Belum ditentukan.">{task.expected_outcome ?? ''}</textarea></label>
-                        <div class="grid gap-3 sm:grid-cols-2"><label class="grid gap-1 text-xs font-medium">Prioritas<select name="priority" value={task.priority ?? ''} class="h-9 rounded-md border border-input bg-background px-2 text-xs"><option value="">Tanpa prioritas</option>{#each priorities as priority (priority.value)}<option value={priority.value}>{priority.label}</option>{/each}</select></label><label class="grid gap-1 text-xs font-medium">Deadline<Input name="due_date" type="date" value={task.due_date ?? ''} class="h-9 text-xs" /></label></div>
-                        <div class="flex justify-end"><Button type="submit" size="sm" disabled={processing || attachmentUploading}>{processing ? 'Menyimpan...' : attachmentUploading ? 'Mengunggah file…' : 'Simpan perubahan'}</Button></div>
+                        <InputError message={errors.expected_outcome} />
+                        <div class="flex justify-end"><Button type="submit" size="sm" disabled={processing || attachmentUploading}>{processing ? 'Menyimpan…' : attachmentUploading ? 'Mengunggah file…' : 'Simpan deskripsi'}</Button></div>
                     {/snippet}
                 </Form>
             {:else}
