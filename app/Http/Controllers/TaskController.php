@@ -345,7 +345,7 @@ class TaskController extends Controller
                 'body' => $comment->body,
                 'edited_at' => $comment->getRawOriginal('edited_at') ? CarbonImmutable::parse((string) $comment->getRawOriginal('edited_at'))->toIso8601String() : null,
                 'created_at' => $comment->created_at?->toIso8601String(),
-                'user' => $comment->user?->only(['id', 'name', 'email']),
+                'user' => $comment->user?->only(['id', 'name', 'email', 'avatar']),
                 'can_delete' => $comment->user_id === $request->user()->getKey() || $request->user()->can('update', $task),
             ])->values(),
             'attachments' => $task->attachments()->with('uploader')->latest('created_at')->limit(50)->get()->map(fn ($attachment): array => [
