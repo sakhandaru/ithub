@@ -681,6 +681,18 @@ Layar atau komponen siap diimplementasikan jika:
 
 Performance Workspace memperluas shell pekerjaan tanpa membuat area pengawasan baru.
 
+## 17. Tutorial bertahap
+
+Halaman Panduan menampilkan panduan umum dan daftar tutorial yang diterbitkan. Admin mendapat aksi untuk mengelola tutorial; kontrol tersebut tidak dirender untuk role lain.
+
+- Editor tutorial memakai rich text Tiptap yang sudah digunakan pada notulen.
+- Chapter dapat ditambah, dihapus, dan diurutkan dengan kontrol keyboard yang terlihat.
+- Halaman baca memakai isi chapter sebagai fokus utama dan roadmap sebagai navigasi pendamping.
+- Roadmap menandai chapter aktif dan chapter yang selesai dengan label atau ikon, bukan warna saja.
+- Progres tersimpan per pengguna dan tutorial. Pengguna dapat membuka chapter secara bebas dan menandainya selesai.
+- Draft hanya tersedia di area pengelolaan Admin; tutorial terbit dapat dibaca semua pengguna yang login.
+- Pada layar sempit, roadmap berubah menjadi daftar chapter yang dapat digulir atau dibuka tanpa menyusutkan isi.
+
 ### 16.1 Hierarchy pengalaman
 
 Halaman personal menjawab pekerjaan yang perlu dilakukan sekarang. Halaman Tim menjawab siapa yang membutuhkan bantuan. Insight menjawab pola yang perlu diperbaiki.

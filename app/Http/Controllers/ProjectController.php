@@ -109,7 +109,7 @@ class ProjectController extends Controller
         }
 
         $activityPage = $this->projectActivityQuery($workspace, $project)
-            ->with(['actor:id,name', 'subject'])
+            ->with(['actor:id,name,avatar', 'subject'])
             ->latest('created_at')
             ->paginate($perPage)
             ->withQueryString();
@@ -229,7 +229,7 @@ class ProjectController extends Controller
                 ])
                 ->values(),
             'activities' => $this->projectActivityQuery($workspace, $project)
-                ->with(['actor:id,name', 'subject'])
+                ->with(['actor:id,name,avatar', 'subject'])
                 ->latest('created_at')
                 ->limit(8)
                 ->get()

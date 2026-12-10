@@ -10,6 +10,7 @@ use App\Models\Project;
 use App\Models\SavedView;
 use App\Models\Task;
 use App\Models\TaskRelation;
+use App\Models\Tutorial;
 use App\Models\User;
 use App\Models\Workspace;
 use Carbon\CarbonImmutable;
@@ -41,6 +42,7 @@ class AppServiceProvider extends ServiceProvider
         Relation::morphMap([
             'project' => Project::class,
             'task' => Task::class,
+            'tutorial' => Tutorial::class,
             'workspace' => Workspace::class,
         ]);
 

@@ -57,6 +57,15 @@ class ModuleController extends Controller
         return back();
     }
 
+    public function update(StoreModuleRequest $request, Workspace $workspace, Project $project, Module $module): RedirectResponse
+    {
+        abort_unless($module->project_id === $project->id, 404);
+        $module->update($request->validated());
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Modul diperbarui.']);
+
+        return back();
+    }
+
     public function destroy(Workspace $workspace, Project $project, Module $module, DeleteModule $deleteModule): RedirectResponse
     {
         Gate::authorize('delete', $module);

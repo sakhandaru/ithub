@@ -168,6 +168,7 @@ Route::middleware(array_merge(['auth'], config('fortify.email_verification') ? [
             Route::patch('milestones/{milestone}', [MilestoneController::class, 'update'])->name('milestones.update');
             Route::delete('milestones/{milestone}', [MilestoneController::class, 'destroy'])->name('milestones.destroy');
             Route::post('modules', [ModuleController::class, 'store'])->name('modules.store');
+            Route::patch('modules/{module}', [ModuleController::class, 'update'])->name('modules.update');
             Route::delete('modules/{module}', [ModuleController::class, 'destroy'])->name('modules.destroy');
             Route::get('saved-views', [SavedViewController::class, 'index'])->name('saved-views.index');
             Route::post('saved-views', [SavedViewController::class, 'store'])->name('saved-views.store');

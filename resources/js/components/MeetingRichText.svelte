@@ -5,10 +5,10 @@
     import Placeholder from '@tiptap/extension-placeholder';
     import { Button } from '@/components/ui/button';
 
-    let { name = 'discussion', value = '', readonly = false }: { name?: string; value?: string; readonly?: boolean } = $props();
+    let { name = 'discussion', value = '', readonly = false, ariaLabel = 'Notulen meeting', placeholder = 'Mulai tulis notulen di sini…' }: { name?: string; value?: string; readonly?: boolean; ariaLabel?: string; placeholder?: string } = $props();
     let element: HTMLDivElement;
     let editor: Editor | null = null;
-    let serialized = $state('');
+    let serialized = $state(JSON.stringify(initialContent()));
     let revision = $state(0);
 
     function initialContent(): JSONContent {
@@ -25,7 +25,7 @@
     onMount(() => {
         editor = new Editor({
             element,
-            extensions: [StarterKit, Placeholder.configure({ placeholder: 'Mulai tulis notulen di sini…' })],
+            extensions: [StarterKit, Placeholder.configure({ placeholder })],
             content: initialContent(),
             editable: !readonly,
             editorProps: { attributes: { class: `meeting-tiptap ${readonly ? 'py-2' : 'meeting-tiptap-editable min-h-48 py-4'} px-1 text-sm leading-7 outline-none sm:text-base` } },
@@ -56,7 +56,7 @@
     </div>
     <input type="hidden" {name} value={serialized} />
 {/if}
-<div bind:this={element} aria-label="Notulen meeting"></div>
+<div bind:this={element} aria-label={ariaLabel}></div>
 
 <style>
     :global(.meeting-tiptap p) { margin: 0.4rem 0; }
@@ -64,5 +64,5 @@
     :global(.meeting-tiptap ul) { list-style: disc; padding-left: 1.5rem; }
     :global(.meeting-tiptap ol) { list-style: decimal; padding-left: 1.5rem; }
     :global(.meeting-tiptap blockquote) { border-left: 2px solid var(--border); padding-left: 1rem; color: var(--muted-foreground); }
-    :global(.meeting-tiptap-editable p.is-editor-empty:first-child::before) { content: 'Mulai tulis notulen di sini…'; color: var(--muted-foreground); pointer-events: none; float: left; height: 0; }
+    :global(.meeting-tiptap-editable p.is-editor-empty:first-child::before) { content: attr(data-placeholder); color: var(--muted-foreground); pointer-events: none; float: left; height: 0; }
 </style>

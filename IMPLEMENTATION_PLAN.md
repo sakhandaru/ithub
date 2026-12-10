@@ -87,11 +87,14 @@ Satu fase belum selesai jika hanya frontend atau backend yang tersedia. Fase dia
 | 12 | CRUD Saved View dan permission | 99% |
 | 13 | Sinkronisasi UI Saved View dan migrasi lokal | 99% |
 | 14 | Validasi akhir MVP Follow-up dan pilot awal | 100% sebelum Meeting |
-| 15 | Meeting dan notulen | belum dimulai |
+| 15 | Meeting dan notulen | selesai |
+| 16 | Tutorial admin dengan roadmap chapter | pasca-MVP |
 
 MVP Core selesai pada akhir Fase 7. MVP Follow-up yang tersisa selesai pada akhir Fase 14.
 
 Penambahan Meeting memperluas MVP Follow-up setelah Fase 14. Klaim 100% dan kesiapan pilot penuh ditangguhkan sampai Fase 15 selesai dan tervalidasi.
+
+Tutorial bertahap adalah pekerjaan pasca-MVP yang diminta setelah scope MVP. Fitur ini tidak mengubah klaim penyelesaian MVP.
 
 ## 5. Fase 0: Baseline dan application shell
 
@@ -1125,6 +1128,8 @@ Setiap batch idealnya cukup kecil untuk ditinjau dan diuji secara mandiri.
 - [x] Fase 12: CRUD Saved View dan permission, 99%.
 - [x] Fase 13: Sinkronisasi UI Saved View dan migrasi lokal, 99%.
 - [x] Fase 14: Validasi akhir MVP Follow-up dan pilot, 100%.
+- [ ] Fase 15: Meeting dan notulen.
+- [ ] Fase 16: Tutorial admin dengan roadmap chapter (pasca-MVP).
 
 ## 24. Aturan perubahan rencana
 
@@ -1151,3 +1156,36 @@ Urutan resmi:
 - PW-28 sampai PW-30: governance, pilot Development, dan rollout review.
 
 Fitur Performance Workspace tidak boleh dihitung sebagai MVP Core atau MVP Follow-up yang sudah selesai sebelum acceptance criteria dan pilot terpenuhi.
+
+## 26. Fase 16: Tutorial admin dengan roadmap chapter
+
+### Tujuan
+
+Admin dapat menyusun materi internal menjadi tutorial yang mudah diikuti; pengguna dapat membaca chapter dan melanjutkan progresnya.
+
+### Scope dan permission
+
+- Admin membuat, mengubah, menerbitkan, membatalkan terbit, dan menghapus tutorial.
+- Tutorial memiliki judul, ringkasan, status draft/terbit, serta daftar chapter berurutan.
+- Tiap chapter memiliki judul dan konten Tiptap rich text.
+- Semua pengguna yang login dapat membaca tutorial terbit dan menandai chapter selesai.
+- Progress disimpan per pengguna dan chapter; chapter boleh diselesaikan dalam urutan bebas.
+- Draft dan semua aksi pengelolaan hanya dapat diakses Admin, dengan authorization backend.
+
+### UI
+
+- Halaman Panduan menampilkan tutorial terbit dan tautan pengelolaan khusus Admin.
+- Admin mendapat daftar tutorial dan form edit yang mendukung tambah, hapus, dan urutkan chapter.
+- Halaman baca menampilkan konten chapter serta roadmap dengan status aktif dan selesai.
+- Roadmap berubah menjadi navigasi yang tetap mudah dipakai di layar sempit.
+- Loading, empty, saved, validation, not-found, unauthorized, dan network error ditangani.
+- Route frontend memakai Wayfinder; tidak ada kontrol tanpa aksi backend.
+
+### Test minimum dan exit criteria
+
+- Admin dapat membuat, mengubah, menerbitkan, membatalkan terbit, dan menghapus tutorial beserta chapter.
+- User non-admin tidak dapat mengakses aksi kelola atau melihat draft, termasuk melalui request langsung.
+- Pengguna dapat membaca tutorial terbit dan progresnya terpisah dari pengguna lain.
+- Perubahan urutan dan penghapusan chapter menjaga integritas progres.
+- Validasi konten rich text dan payload chapter menolak data tidak valid.
+- Feature tests, type check, formatter, dan pemeriksaan responsive lulus.

@@ -21,7 +21,7 @@ class WorkspaceActivityController extends Controller
 
         $activityPage = ActivityLog::query()
             ->whereBelongsTo($workspace)
-            ->with(['actor:id,name', 'subject'])
+            ->with(['actor:id,name,avatar', 'subject'])
             ->latest('created_at')
             ->paginate($perPage)
             ->withQueryString();
@@ -33,7 +33,7 @@ class WorkspaceActivityController extends Controller
                     'id' => $activity->id,
                     'action' => $activity->action,
                     'created_at' => $activity->created_at->toIso8601String(),
-                    'actor' => $activity->actor?->only(['id', 'name']),
+                    'actor' => $activity->actor?->only(['id', 'name', 'avatar']),
                     'entity' => $activity->entityData($workspace),
                     'ip_address' => $activity->ip_address,
                 ])->values(),

@@ -1,6 +1,14 @@
 <script lang="ts">
+    import { Link } from '@inertiajs/svelte';
     import AppHead from '@/components/AppHead.svelte';
     import PageHeader from '@/components/PageHeader.svelte';
+    import { Button } from '@/components/ui/button';
+    import TutorialController from '@/actions/App/Http/Controllers/TutorialController';
+    import { show } from '@/routes/guide/tutorials';
+    import { toUrl } from '@/lib/utils';
+
+    type Tutorial = { id: string; title: string; slug: string; summary: string | null; chapters_count: number };
+    let { tutorials = [], canManageTutorials = false }: { tutorials?: Tutorial[]; canManageTutorials?: boolean } = $props();
 
     const sections = [
         { id: 'start', title: '1. Mulai menggunakan ithub', intro: 'ithub menyusun pekerjaan dalam tiga tingkat: Unit, Project, dan Task. Mulailah dari pekerjaan nyata yang sedang berlangsung, bukan dengan mencoba mengisi seluruh riwayat lama.', steps: ['Pilih Unit tempat pekerjaan dikelola. Unit adalah ruang organisasi utama.', 'Buka Project yang tepat atau buat Project baru bila belum ada.', 'Catat kondisi awal Project: tujuan, hasil yang sudah tersedia, keputusan penting, kendala aktif, dan pekerjaan yang belum selesai.', 'Buat Task untuk pekerjaan tersisa dan tindak lanjut yang perlu dipantau. Pekerjaan lama yang sudah selesai tidak perlu dipecah ulang kecuali dibutuhkan sebagai catatan atau bukti.'], note: 'Untuk transisi dari pencatatan lama, tentukan tanggal mulai tracking. Riwayat sebelum tanggal tersebut boleh diringkas sebagai konteks; perubahan berikutnya dicatat sebagai Task, komentar, atau pembaruan Project.' },
@@ -30,8 +38,39 @@
 <AppHead title="Panduan Penggunaan" />
 
 <div class="mx-auto flex min-w-0 w-full max-w-7xl flex-col gap-5 px-4 py-5 sm:px-6 lg:px-8">
-    <PageHeader breadcrumbs={[{ label: 'Panduan Penggunaan', icon: 'none' }]} />
+    <PageHeader breadcrumbs={[{ label: 'Panduan Penggunaan', icon: 'none' }]}>
+        {#snippet actions()}
+            {#if canManageTutorials}
+                <Button variant="outline" size="sm" asChild>{#snippet children(props)}<Link href={toUrl(TutorialController.manage())} {...props}>Kelola tutorial</Link>{/snippet}</Button>
+            {/if}
+        {/snippet}
+    </PageHeader>
     <p class="max-w-3xl text-sm leading-6 text-muted-foreground">Panduan kerja harian ithub untuk anggota Unit, Project Lead, Project Admin, Contributor, Commenter, Viewer, dan Auditor.</p>
+
+    <section aria-labelledby="tutorials-heading" class="border-b border-border/70 pb-5">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+            <div>
+                <h2 id="tutorials-heading" class="text-sm font-semibold">Tutorial bertahap</h2>
+                <p class="mt-1 text-sm text-muted-foreground">Ikuti chapter sesuai urutan dan lanjutkan progres kapan saja.</p>
+            </div>
+            {#if canManageTutorials}
+                <Button size="sm" asChild>{#snippet children(props)}<Link href={toUrl(TutorialController.create())} {...props}>Buat tutorial</Link>{/snippet}</Button>
+            {/if}
+        </div>
+        {#if tutorials.length > 0}
+            <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {#each tutorials as tutorial (tutorial.id)}
+                    <Link href={toUrl(show(tutorial.slug))} class="group rounded-lg border border-border/70 bg-card p-4 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                        <h3 class="text-sm font-semibold group-hover:underline">{tutorial.title}</h3>
+                        <p class="mt-2 line-clamp-2 text-sm leading-6 text-muted-foreground">{tutorial.summary || 'Buka tutorial untuk membaca chapter dan melihat roadmap.'}</p>
+                        <p class="mt-4 text-xs text-muted-foreground">{tutorial.chapters_count} chapter</p>
+                    </Link>
+                {/each}
+            </div>
+        {:else}
+            <p class="mt-4 text-sm text-muted-foreground">Belum ada tutorial yang diterbitkan.</p>
+        {/if}
+    </section>
 
     <nav class="flex flex-wrap gap-2" aria-label="Daftar isi panduan">
         {#each sections as section (section.id)}

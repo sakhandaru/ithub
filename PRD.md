@@ -480,6 +480,10 @@ Pembagian ini adalah urutan delivery. Model data dan permission harus tetap disi
 - automasi workflow bebas;
 - Unit Admin khusus.
 
+### 17.4 Tutorial bertahap pasca-MVP
+
+Admin dapat membuat dan mengelola tutorial untuk seluruh pengguna ithub. Tutorial terdiri dari chapter berurutan dengan konten rich text. Pengguna yang login dapat membaca tutorial yang diterbitkan, melihat roadmap chapter, dan menyimpan progres penyelesaian per chapter. Draft hanya dapat dilihat Admin. Authorization untuk seluruh aksi pengelolaan dan progres diperiksa di backend.
+
 ## 19. Kriteria keberhasilan pilot
 
 ### MVP Core

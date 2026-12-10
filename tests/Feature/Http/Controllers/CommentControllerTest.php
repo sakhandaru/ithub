@@ -23,6 +23,11 @@ test('commenter can add a comment but cannot update the task', function () {
 
     $this->assertDatabaseHas('comments', ['task_id' => $task->id, 'user_id' => $commenter->id, 'body' => 'Saya sudah review.']);
     $this->assertDatabaseHas('activity_logs', ['action' => 'task.comment.created', 'subject_id' => $task->id]);
+    $this->assertDatabaseHas('notifications', [
+        'notifiable_id' => $owner->id,
+        'data->title' => $commenter->name.' menambahkan komentar',
+        'data->message' => 'PORTAL-1 · Review perubahan: Saya sudah review.',
+    ]);
 
     $this->actingAs($commenter)
         ->patch(route('workspaces.projects.tasks.update', [$workspace, $project, $task]), ['title' => 'Tidak boleh'])
