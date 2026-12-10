@@ -9,7 +9,6 @@
 <script lang="ts">
     import { Form, Link, page } from '@inertiajs/svelte';
     import Calendar from 'carbon-icons-svelte/lib/Calendar.svelte';
-    import Download from 'carbon-icons-svelte/lib/Download.svelte';
     import ChevronDown from 'carbon-icons-svelte/lib/ChevronDown.svelte';
     import CircleAlert from 'carbon-icons-svelte/lib/WarningAlt.svelte';
     import CircleDashed from 'carbon-icons-svelte/lib/CircleDash.svelte';
@@ -150,13 +149,12 @@
                 <TaskRichText value={task.description ?? ''} mentionedUsers={mentionedUsers} readonly />
                 {#if canAttach && !canUpdate}<Form {...AttachmentController.store.form({ workspace: workspace.id, project: project.id, task: task.id })} class="mt-3" enctype="multipart/form-data"><label class="flex min-h-10 cursor-pointer items-center rounded-md border border-dashed border-border/80 px-3 text-xs text-muted-foreground hover:bg-muted/30">Pilih file untuk dilampirkan<Input name="file" type="file" class="sr-only" onchange={(event) => event.currentTarget.form?.requestSubmit()} /></label></Form>{/if}
             {/if}
-            {#if richTextAttachments.length > 0}<div class="mt-3 grid min-w-0 gap-3 sm:grid-cols-2">{#each richTextAttachments as attachment (attachment.id)}<TaskAttachmentPreview {attachment} />{/each}</div>{/if}
             {#if attachments.length > 0}
                 <details class="mt-4 border-t border-border/70 pt-3">
-                    <summary class="cursor-pointer text-xs font-medium">Kelola file terlampir ({attachments.length})</summary>
-                    <ul class="mt-2 grid gap-1">
+                    <summary class="cursor-pointer text-xs font-medium">Lampiran Task ini ({attachments.length})</summary>
+                    <ul class="mt-2 grid gap-2 sm:grid-cols-2">
                         {#each richTextAttachments as attachment (attachment.id)}
-                            <li class="flex min-w-0 items-center justify-between gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-muted/40"><a href={attachment.download_url} class="min-w-0 truncate underline-offset-2 hover:underline">{attachment.original_name}</a>{#if canUpdate}<Form {...AttachmentController.destroy.form({ workspace: workspace.id, project: project.id, task: task.id, attachment: attachment.id })}><Button type="submit" variant="ghost" size="icon" class="size-7 shrink-0" aria-label={`Hapus ${attachment.original_name}`} title="Hapus"><TrashCan class="size-3.5" aria-hidden="true" /></Button></Form>{:else}<a href={attachment.download_url} class="inline-flex size-7 shrink-0 items-center justify-center" aria-label={`Unduh ${attachment.original_name}`}><Download class="size-3.5" aria-hidden="true" /></a>{/if}</li>
+                            <li class="flex min-w-0 items-start gap-2"><div class="min-w-0 flex-1"><TaskAttachmentPreview {attachment} /></div>{#if canUpdate}<Form {...AttachmentController.destroy.form({ workspace: workspace.id, project: project.id, task: task.id, attachment: attachment.id })}><Button type="submit" variant="ghost" size="icon" class="size-7 shrink-0" aria-label={`Hapus ${attachment.original_name}`} title="Hapus"><TrashCan class="size-3.5" aria-hidden="true" /></Button></Form>{/if}</li>
                         {/each}
                     </ul>
                 </details>
