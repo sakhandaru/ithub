@@ -97,10 +97,29 @@ class ReleaseController extends Controller
             'milestones' => $release->milestones()->withCount('tasks')->orderBy('target_date')->orderBy('name')->get(['id', 'name', 'target_date'])->map(fn ($milestone): array => [
                 'id' => $milestone->id, 'name' => $milestone->name, 'target_date' => $milestone->target_date?->format('Y-m-d'), 'tasks_count' => $milestone->tasks_count,
             ])->values(),
-            'availableModules' => $project->modules()->whereNull('release_id')->orderBy('name')->get(['id', 'name', 'description'])->values(),
-            'availableMilestones' => $project->milestones()->whereNull('release_id')->orderBy('target_date')->orderBy('name')->get(['id', 'name', 'target_date'])->map(fn ($milestone): array => [
-                'id' => $milestone->id, 'name' => $milestone->name, 'target_date' => $milestone->target_date?->format('Y-m-d'),
-            ])->values(),
+            'availableModules' => $project->modules()
+                ->where(fn ($query) => $query->whereNull('release_id')->orWhere('release_id', '!=', $release->id))
+                ->with('release:id,name')
+                ->orderBy('name')
+                ->get(['id', 'name', 'description', 'release_id'])
+                ->map(fn ($module): array => [
+                    'id' => $module->id,
+                    'name' => $module->name,
+                    'description' => $module->description,
+                    'release_name' => $module->release?->name,
+                ])->values(),
+            'availableMilestones' => $project->milestones()
+                ->where(fn ($query) => $query->whereNull('release_id')->orWhere('release_id', '!=', $release->id))
+                ->with('release:id,name')
+                ->orderBy('target_date')
+                ->orderBy('name')
+                ->get(['id', 'name', 'target_date', 'release_id'])
+                ->map(fn ($milestone): array => [
+                    'id' => $milestone->id,
+                    'name' => $milestone->name,
+                    'target_date' => $milestone->target_date?->format('Y-m-d'),
+                    'release_name' => $milestone->release?->name,
+                ])->values(),
         ]);
     }
 }
