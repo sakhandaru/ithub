@@ -29,8 +29,8 @@ class AttachmentController extends Controller
                 'original_name' => $attachment->original_name,
                 'mime_type' => $attachment->mime_type,
                 'size' => $attachment->size,
-                'download_url' => route('workspaces.projects.tasks.attachments.download', $parameters),
-                'preview_url' => str_starts_with($attachment->mime_type, 'image/') ? route('workspaces.projects.tasks.attachments.preview', $parameters) : null,
+                'download_url' => route('workspaces.projects.tasks.attachments.download', $parameters, false),
+                'preview_url' => str_starts_with($attachment->mime_type, 'image/') ? route('workspaces.projects.tasks.attachments.preview', $parameters, false) : null,
             ]], 201);
         }
 

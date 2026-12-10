@@ -19,6 +19,22 @@
 
     type Member = { id: number; name: string; email: string; avatar?: string | null };
     type Attachment = { id: string; original_name: string; mime_type: string; size: number; download_url: string; preview_url: string | null };
+
+    function safeAttachmentPath(value: string, preview: boolean): string {
+        try {
+            const url = new URL(value, window.location.origin);
+            if (url.origin !== window.location.origin) return '';
+
+            const pattern = preview
+                ? /^\/workspaces\/[^/]+\/projects\/[^/]+\/tasks\/[^/]+\/attachments\/[^/]+\/preview$/
+                : /^\/workspaces\/[^/]+\/projects\/[^/]+\/tasks\/[^/]+\/attachments\/[^/]+$/;
+
+            return pattern.test(url.pathname) ? url.pathname : '';
+        } catch {
+            return '';
+        }
+    }
+
     let { value = '', mentionedUsers = [], members = [], readonly = false, saving = false, uploadFile }: {
         value?: string;
         mentionedUsers?: Member[];
@@ -90,8 +106,7 @@
             return [{ tag: 'img[data-task-image]' }];
         },
         renderHTML({ HTMLAttributes }) {
-            const src = String(HTMLAttributes.src ?? '');
-            const safeSrc = /^\/workspaces\/[^/]+\/projects\/[^/]+\/tasks\/[^/]+\/attachments\/[^/]+\/preview$/.test(src) ? src : '';
+            const safeSrc = safeAttachmentPath(String(HTMLAttributes.src ?? ''), true);
 
             return ['img', { src: safeSrc, alt: String(HTMLAttributes.alt ?? ''), 'data-task-image': '', class: 'task-rich-image' }];
         },
@@ -109,8 +124,7 @@
             return [{ tag: 'a[data-task-file]' }];
         },
         renderHTML({ HTMLAttributes }) {
-            const href = String(HTMLAttributes.href ?? '');
-            const safeHref = /^\/workspaces\/[^/]+\/projects\/[^/]+\/tasks\/[^/]+\/attachments\/[^/]+$/.test(href) ? href : '';
+            const safeHref = safeAttachmentPath(String(HTMLAttributes.href ?? ''), false);
 
             return ['a', { href: safeHref, 'data-task-file': '', class: 'task-rich-file', target: '_blank', rel: 'noopener noreferrer' }, String(HTMLAttributes.label ?? 'Unduh file')];
         },
@@ -171,10 +185,25 @@
     }
 
     function addLink(): void {
+        const activeEditor = editor;
+        if (!activeEditor) return;
+
+        const { empty } = activeEditor.state.selection;
         const href = window.prompt('Tempel URL tautan');
         if (!href) return;
         const safeUrl = /^(https?:|mailto:)/i.test(href) ? href : `https://${href}`;
-        editor?.chain().focus().extendMarkRange('link').setLink({ href: safeUrl }).run();
+
+        if (empty) {
+            activeEditor.chain().focus().insertContent({
+                type: 'text',
+                text: safeUrl,
+                marks: [{ type: 'link', attrs: { href: safeUrl } }],
+            }).run();
+
+            return;
+        }
+
+        activeEditor.chain().focus().extendMarkRange('link').setLink({ href: safeUrl }).run();
     }
 
     function chooseMention(member: Member): void {
@@ -271,7 +300,7 @@
     onMount(() => {
         editor = new Editor({
             element: element!,
-            extensions: [StarterKit.configure({ link: { openOnClick: false, autolink: true, linkOnPaste: true } }), Placeholder.configure({ placeholder: 'Tulis deskripsi Task…' }), TaskMention, TaskImage, TaskFile],
+            extensions: [StarterKit.configure({ link: { openOnClick: readonly, autolink: true, linkOnPaste: true } }), Placeholder.configure({ placeholder: 'Tulis deskripsi Task…' }), TaskMention, TaskImage, TaskFile],
             content: initialContent(),
             editable: !readonly,
             editorProps: {

@@ -50,7 +50,9 @@ test('rich text can upload an image and preview it through the task attachment e
 
     $upload->assertCreated()
         ->assertJsonPath('attachment.original_name', 'screenshot.png')
-        ->assertJsonPath('attachment.mime_type', 'image/png');
+        ->assertJsonPath('attachment.mime_type', 'image/png')
+        ->assertJsonPath('attachment.download_url', fn (string $url): bool => str_starts_with($url, '/workspaces/'))
+        ->assertJsonPath('attachment.preview_url', fn (string $url): bool => str_starts_with($url, '/workspaces/'));
 
     $this->get($upload->json('attachment.preview_url'))->assertOk()->assertHeader('Content-Type', 'image/png');
     $this->assertDatabaseHas('attachments', [
