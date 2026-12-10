@@ -130,6 +130,32 @@ test('tasks can be assigned to and filtered by a project release', function () {
             ->where('filters.release', $release->id));
 });
 
+test('tasks linked to a release module or milestone are included in that release', function () {
+    $owner = User::factory()->create();
+    $workspace = app(CreateWorkspace::class)->handle($owner, 'Engineering', 'Asia/Jakarta');
+    $project = app(CreateProject::class)->handle($owner, $workspace, [
+        'name' => 'Portal Internal', 'identifier' => 'PORTAL', 'unit_id' => $workspace->units->first()->id,
+        'visibility' => 'workspace', 'status' => 'active',
+    ]);
+    $release = $project->releases()->create(['name' => 'Rilis 1.0', 'status' => 'planned']);
+    $module = $project->modules()->create(['name' => 'Autentikasi', 'release_id' => $release->id]);
+    $milestone = $project->milestones()->create(['name' => 'Beta', 'release_id' => $release->id]);
+
+    $moduleTask = app(CreateTask::class)->handle($owner, $project, ['title' => 'Login UI', 'module_id' => $module->id]);
+    $milestoneTask = app(CreateTask::class)->handle($owner, $project, ['title' => 'Beta review', 'milestone_id' => $milestone->id]);
+
+    expect($moduleTask->fresh()->release_id)->toBe($release->id)
+        ->and($milestoneTask->fresh()->release_id)->toBe($release->id);
+
+    $this->actingAs($owner)
+        ->get(route('workspaces.projects.releases.show', [$workspace, $project, $release]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('tasks', 2)
+            ->where('release.tasks_count', 2)
+            ->where('canCreateTask', true));
+});
+
 test('a task cannot be assigned to a release from another project', function () {
     $owner = User::factory()->create();
     $workspace = app(CreateWorkspace::class)->handle($owner, 'Engineering', 'Asia/Jakarta');

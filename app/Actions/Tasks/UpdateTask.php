@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 
 final class UpdateTask
 {
-    public function __construct(private RecordAuditLog $recordAuditLog, private RecordActivity $recordActivity) {}
+    public function __construct(private RecordAuditLog $recordAuditLog, private RecordActivity $recordActivity, private ResolveTaskRelease $resolveTaskRelease) {}
 
     /** @param array<string, mixed> $attributes */
     public function handle(User $actor, Task $task, array $attributes): Task
@@ -20,6 +20,9 @@ final class UpdateTask
         return DB::transaction(function () use ($actor, $task, $attributes): Task {
             $mentionedUserIds = $attributes['mentioned_user_ids'] ?? null;
             $attributes = Arr::except($attributes, ['mentioned_user_ids']);
+            if (array_key_exists('release_id', $attributes) || array_key_exists('module_id', $attributes) || array_key_exists('milestone_id', $attributes)) {
+                $attributes['release_id'] = $this->resolveTaskRelease->handle($task->project, $attributes, $task);
+            }
             $before = $task->only(array_keys($attributes));
             if ($mentionedUserIds !== null) {
                 $before['mentioned_user_ids'] = $task->mentionedUsers()->orderBy('users.id')->pluck('users.id')->all();

@@ -9,6 +9,7 @@ use App\Http\Requests\StoreReleaseRequest;
 use App\Http\Requests\UpdateReleaseRequest;
 use App\Models\Project;
 use App\Models\Release;
+use App\Models\Task;
 use App\Models\Workspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
@@ -24,10 +25,12 @@ class ReleaseController extends Controller
         return Inertia::render('projects/Releases', [
             'workspace' => $workspace->only(['id', 'name']),
             'project' => $project->only(['id', 'name', 'identifier', 'archived_at']) + ['archived' => $project->isArchived()],
-            'releases' => $project->releases()->withCount('tasks')->orderByDesc('target_date')->orderBy('name')->get()->map(fn (Release $release): array => [
-                'id' => $release->id, 'name' => $release->name, 'description' => $release->description,
-                'target_date' => $release->target_date?->format('Y-m-d'), 'status' => $release->status->value, 'tasks_count' => $release->tasks_count,
-            ])->values(),
+            'releases' => $project->releases()->withCount(['tasks' => fn ($query) => $query
+                ->orWhereHas('module', fn ($module) => $module->whereColumn('modules.release_id', 'releases.id'))
+                ->orWhereHas('milestone', fn ($milestone) => $milestone->whereColumn('milestones.release_id', 'releases.id'))])->orderByDesc('target_date')->orderBy('name')->get()->map(fn (Release $release): array => [
+                    'id' => $release->id, 'name' => $release->name, 'description' => $release->description,
+                    'target_date' => $release->target_date?->format('Y-m-d'), 'status' => $release->status->value, 'tasks_count' => $release->tasks_count,
+                ])->values(),
             'statuses' => collect(ReleaseStatus::cases())->map(fn (ReleaseStatus $status): array => ['value' => $status->value, 'label' => $status->label()])->values(),
             'canManage' => Gate::allows('update', $project),
         ]);
@@ -53,7 +56,10 @@ class ReleaseController extends Controller
     {
         Gate::authorize('view', $release);
 
-        $tasks = $release->tasks()
+        $tasks = $project->tasks()
+            ->where(fn ($query) => $query->where('release_id', $release->id)
+                ->orWhereHas('module', fn ($module) => $module->where('release_id', $release->id))
+                ->orWhereHas('milestone', fn ($milestone) => $milestone->where('release_id', $release->id)))
             ->with(['assignee:id,name'])
             ->orderBy('status')
             ->orderBy('due_date')
@@ -75,6 +81,7 @@ class ReleaseController extends Controller
             ],
             'statuses' => collect(ReleaseStatus::cases())->map(fn (ReleaseStatus $status): array => ['value' => $status->value, 'label' => $status->label()])->values(),
             'canManage' => Gate::allows('update', $release),
+            'canCreateTask' => Gate::allows('create', [Task::class, $project]),
             'tasks' => $tasks->map(fn ($task): array => [
                 'id' => $task->id,
                 'identifier' => $task->identifier,

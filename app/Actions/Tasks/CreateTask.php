@@ -14,12 +14,15 @@ use Illuminate\Support\Facades\DB;
 
 final class CreateTask
 {
-    public function __construct(private RecordAuditLog $recordAuditLog, private RecordActivity $recordActivity) {}
+    public function __construct(private RecordAuditLog $recordAuditLog, private RecordActivity $recordActivity, private ResolveTaskRelease $resolveTaskRelease) {}
 
     /** @param array<string, mixed> $attributes */
     public function handle(User $creator, Project $project, array $attributes): Task
     {
         return DB::transaction(function () use ($creator, $project, $attributes): Task {
+            if (array_key_exists('release_id', $attributes) || array_key_exists('module_id', $attributes) || array_key_exists('milestone_id', $attributes)) {
+                $attributes['release_id'] = $this->resolveTaskRelease->handle($project, $attributes);
+            }
             $mentionedUserIds = $attributes['mentioned_user_ids'] ?? [];
             $attributes = Arr::except($attributes, ['mentioned_user_ids']);
             $lockedProject = Project::query()->whereKey($project->getKey())->lockForUpdate()->firstOrFail();
