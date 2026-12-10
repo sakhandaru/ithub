@@ -29,7 +29,6 @@
     import PersonChip from '@/components/PersonChip.svelte';
     import TaskRichText from '@/components/TaskRichText.svelte';
     import TaskAttachmentPreview from '@/components/TaskAttachmentPreview.svelte';
-    import UserAvatar from '@/components/UserAvatar.svelte';
     import { Badge } from '@/components/ui/badge';
     import { Button } from '@/components/ui/button';
     import { Input } from '@/components/ui/input';
@@ -113,7 +112,7 @@
         <div class="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
             <span class={`inline-flex min-h-6 items-center gap-1 whitespace-nowrap rounded-md border border-border/70 bg-background px-1.5 leading-none ${statusColor(task.status)}`}><span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>{task.status_label}</span>
             {#if task.priority_label}<span class="inline-flex min-h-6 items-center gap-1 whitespace-nowrap rounded-md border border-border/70 bg-background px-1.5 leading-none text-muted-foreground"><CircleAlert class={`size-3 ${priorityColor(task.priority ?? '')}`} aria-hidden="true" />{task.priority_label}</span>{/if}
-            {#if task.assignee}<span class="inline-flex min-h-6 items-center gap-1.5 rounded-md border border-border/70 bg-background px-1.5 text-[11px]"><UserAvatar user={task.assignee} size="size-5" label={false} /><span>{task.assignee.name}</span></span>{:else}<span class="inline-flex min-h-6 items-center rounded-md border border-dashed border-border/70 px-1.5 text-[11px] text-muted-foreground">Belum ada PIC</span>{/if}
+            <PersonChip user={task.assignee} size="size-5" emptyLabel="Belum ada PIC" class="bg-background text-foreground" />
             {#if task.milestone}<span class="inline-flex min-h-6 max-w-40 items-center gap-1 whitespace-nowrap rounded-md border border-border/70 bg-background px-1.5 leading-none text-muted-foreground"><Flag class="size-3 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden="true" /><span class="truncate">{task.milestone.name}</span></span>{/if}
             {#if task.module}<span class="inline-flex min-h-6 max-w-40 items-center gap-1 whitespace-nowrap rounded-md border border-border/70 bg-background px-1.5 leading-none text-muted-foreground"><Grid class="size-3 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden="true" /><span class="truncate">{task.module.name}</span></span>{/if}
             {#if task.due_date}<span class="inline-flex min-h-6 items-center gap-1 whitespace-nowrap rounded-md border border-border/70 bg-background px-1.5 leading-none text-muted-foreground"><Calendar class="size-3 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden="true" />{formatDate(task.due_date, workspaceTimezone)}</span>{/if}
