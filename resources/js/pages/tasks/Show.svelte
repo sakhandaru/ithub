@@ -99,7 +99,7 @@
 
 {#if !embedded}<AppHead title={`${task.identifier} · ${task.title}`} />{/if}
 
-<div class={embedded ? 'min-h-full min-w-0 overflow-x-hidden bg-background' : 'mx-auto min-h-screen w-full max-w-4xl bg-background'}>
+<div class={embedded ? 'min-w-0 overflow-x-hidden bg-background' : 'mx-auto min-h-screen w-full max-w-4xl bg-background'}>
     {#if !embedded}<PageHeader breadcrumbs={taskBreadcrumbs(page.props.unitContext?.active?.name ?? workspace.name, page.props.unitContext?.active?.id, toUrl(ProjectController.index(workspace.id)), project.name, toUrl(ProjectController.show({ workspace: workspace.id, project: project.id })), toUrl(TaskController.index({ workspace: workspace.id, project: project.id })), undefined, globalHeaderLabels.task, page.props.projectContext?.active?.icon)} showSidebarTrigger />{/if}
 
     <header class="border-b border-border/70 px-5 py-4 sm:px-7">
