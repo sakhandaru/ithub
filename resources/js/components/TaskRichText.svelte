@@ -16,6 +16,8 @@
     import TrashCan from 'carbon-icons-svelte/lib/TrashCan.svelte';
     import { Button } from '@/components/ui/button';
     import UserAvatar from '@/components/UserAvatar.svelte';
+    import { avatarColor } from '@/lib/avatar-color';
+    import { getInitials } from '@/lib/initials';
 
     type Member = { id: number; name: string; email: string; avatar?: string | null };
     type Attachment = { id: string; original_name: string; mime_type: string; size: number; download_url: string; preview_url: string | null };
@@ -84,13 +86,19 @@
     const TaskMention = Mark.create({
         name: 'taskMention',
         addAttributes() {
-            return { id: { default: null }, label: { default: null } };
+            return { id: { default: null }, label: { default: null }, avatar: { default: null } };
         },
         parseHTML() {
-            return [{ tag: 'span[data-task-mention]' }];
+            return [{ tag: 'span[data-task-mention]', getAttrs: (element) => ({ id: (element as HTMLElement).dataset.userId, label: (element as HTMLElement).dataset.userName, avatar: (element as HTMLElement).dataset.userAvatar }) }];
         },
         renderHTML({ HTMLAttributes }) {
-            return ['span', { ...HTMLAttributes, 'data-task-mention': '', class: 'task-mention' }, 0];
+            const label = String(HTMLAttributes.label ?? 'Pengguna');
+            const avatar = typeof HTMLAttributes.avatar === 'string' ? HTMLAttributes.avatar : '';
+            const avatarContent = avatar
+                ? ['img', { src: avatar, alt: '', class: 'task-mention-avatar-image' }]
+                : getInitials(label);
+
+            return ['span', { 'data-task-mention': '', 'data-user-id': HTMLAttributes.id, 'data-user-name': label, 'data-user-avatar': avatar, class: 'task-mention' }, ['span', { class: `task-mention-avatar ${avatar ? 'bg-muted' : avatarColor(label)}` }, avatarContent], ['span', { class: 'task-mention-label' }, 0]];
         },
     });
 
@@ -145,7 +153,34 @@
             }
         }
 
-        return content;
+        function hydrateMention(node: JSONContent): JSONContent {
+            const marks = node.marks?.map((mark) => {
+                if (mark.type !== 'taskMention') return mark;
+                const member = [...members, ...mentionedUsers].find((person) => String(person.id) === String(mark.attrs?.id));
+
+                return { ...mark, attrs: { ...mark.attrs, label: member?.name ?? mark.attrs?.label, avatar: member?.avatar ?? mark.attrs?.avatar } };
+            });
+            const isMention = node.marks?.some((mark) => mark.type === 'taskMention');
+
+            return {
+                ...node,
+                ...(marks ? { marks } : {}),
+                ...(node.content ? { content: node.content.map(hydrateMention) } : {}),
+                ...(isMention && node.text ? { text: node.text.replace(/^@/u, '') } : {}),
+            };
+        }
+
+        return hydrateMention(content);
+    }
+
+    function syncMentionIds(activeEditor: Editor): void {
+        const ids = new Set<string>();
+        activeEditor.state.doc.descendants((node) => {
+            for (const mark of node.marks) {
+                if (mark.type.name === 'taskMention' && mark.attrs.id !== null) ids.add(String(mark.attrs.id));
+            }
+        });
+        selectedMentionIds = [...ids];
     }
 
     async function insertFiles(files: File[], insertionPosition = editor?.state.selection.from): Promise<void> {
@@ -214,10 +249,9 @@
     function chooseMention(member: Member): void {
         editor?.chain().focus().deleteRange({ from: mentionFrom, to: mentionTo }).insertContent({
             type: 'text',
-            text: `@${member.name}`,
-            marks: [{ type: 'taskMention', attrs: { id: String(member.id), label: member.name } }],
+            text: member.name,
+            marks: [{ type: 'taskMention', attrs: { id: String(member.id), label: member.name, avatar: member.avatar ?? null } }],
         }).insertContent(' ').run();
-        selectedMentionIds = [...new Set([...selectedMentionIds, String(member.id)])];
         mentionMenuOpen = false;
         element?.removeAttribute('aria-activedescendant');
         element?.removeAttribute('aria-autocomplete');
@@ -286,22 +320,6 @@
         return false;
     }
 
-    function removeMention(id: string): void {
-        editor?.chain().focus().command(({ tr, state }) => {
-            state.doc.descendants((node, position) => {
-                if (!node.isText) return;
-                for (const mark of node.marks) {
-                    if (mark.type.name === 'taskMention' && String(mark.attrs.id) === id) {
-                        tr.removeMark(position, position + node.nodeSize, mark.type);
-                    }
-                }
-            });
-
-            return true;
-        }).run();
-        selectedMentionIds = selectedMentionIds.filter((selectedId) => selectedId !== id);
-    }
-
     onMount(() => {
         editor = new Editor({
             element: element!,
@@ -316,6 +334,7 @@
             },
             onUpdate: ({ editor: activeEditor }) => {
                 serialized = JSON.stringify(activeEditor.getJSON());
+                syncMentionIds(activeEditor);
                 updateMentionMenu(activeEditor);
             },
             onSelectionUpdate: ({ editor: activeEditor }) => {
@@ -324,7 +343,7 @@
             },
         });
         serialized = JSON.stringify(editor.getJSON());
-        selectedMentionIds = mentionedUsers.map((member) => String(member.id));
+        syncMentionIds(editor);
 
         return () => editor?.destroy();
     });
@@ -351,7 +370,6 @@
             <span class="flex-1"></span>
             <Button type="button" variant="ghost" size="icon" class="size-8 shrink-0 text-muted-foreground hover:text-destructive" aria-label="Kosongkan deskripsi" title="Kosongkan deskripsi" onclick={clearContent}><TrashCan class="size-4" aria-hidden="true" /></Button>
         </div>
-        {#if selectedMentionIds.length > 0}<div class="flex flex-wrap gap-1.5 border-b border-border/70 px-3 py-2" aria-label="Orang yang ditandai">{#each selectedMentionIds as id (id)}{@const member = [...members, ...mentionedUsers].find((person) => String(person.id) === id)}{#if member}<span class="inline-flex min-h-7 items-center gap-1 rounded-md bg-muted px-2 text-xs"><UserAvatar user={member} size="size-5" /><Button type="button" variant="ghost" size="icon" class="size-5" aria-label={`Hapus tag ${member.name}`} onclick={() => removeMention(id)}>×</Button></span>{/if}{/each}</div>{/if}
         <input type="hidden" name="description" value={serialized} />
         <input type="hidden" name="mentioned_user_ids_present" value="1" />
         {#each selectedMentionIds as id}<input type="hidden" name="mentioned_user_ids[]" value={id} />{/each}
@@ -376,9 +394,6 @@
             <Button type="submit" size="sm" class="gap-2" disabled={saving || uploading}>{#if saving}Menyimpan…{:else if uploading}Mengunggah file…{:else}Simpan deskripsi<Send class="size-3.5" aria-hidden="true" />{/if}</Button>
         </div>
     </div>
-    <input type="hidden" name="description" value={serialized} />
-    <input type="hidden" name="mentioned_user_ids_present" value="1" />
-    {#each selectedMentionIds as id}<input type="hidden" name="mentioned_user_ids[]" value={id} />{/each}
 {/if}
 {#if readonly}<div class="relative" bind:this={mentionContainer}>
     <div bind:this={element} aria-label="Deskripsi Task"></div>
@@ -395,7 +410,6 @@
         </div>
     {/if}
  </div>{/if}
-{#if readonly && mentionedUsers.length > 0}<div class="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground" aria-label="Orang yang ditandai"><span class="font-medium">Ditandai:</span>{#each mentionedUsers as member (member.id)}<UserAvatar user={member} size="size-5" class="rounded bg-muted px-1.5 py-0.5" />{/each}</div>{/if}
 {#if uploadError}<p class="mt-2 text-xs text-destructive" role="alert">{uploadError}</p>{/if}
 
 <style>
@@ -406,7 +420,10 @@
     :global(.task-rich-text ul) { list-style: disc; padding-left: 1.5rem; }
     :global(.task-rich-text ol) { list-style: decimal; padding-left: 1.5rem; }
     :global(.task-rich-text a:not([data-task-file])) { color: var(--primary); text-decoration: underline; }
-    :global(.task-rich-text .task-mention) { border-radius: 0.25rem; background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--primary); padding: 0.1rem 0.25rem; }
+    :global(.task-rich-text .task-mention) { display: inline-flex; align-items: center; gap: 0.35rem; border: 1px solid var(--border); border-radius: 9999px; background: var(--background); padding: 0.1rem 0.5rem 0.1rem 0.2rem; color: var(--foreground); vertical-align: middle; white-space: nowrap; }
+    :global(.task-rich-text .task-mention-avatar) { display: inline-flex; width: 1.25rem; height: 1.25rem; flex: 0 0 auto; align-items: center; justify-content: center; overflow: hidden; border-radius: 9999px; font-size: 0.55rem; font-weight: 600; }
+    :global(.task-rich-text .task-mention-avatar-image) { width: 100%; height: 100%; object-fit: cover; }
+    :global(.task-rich-text .task-mention-label) { line-height: 1.25rem; }
     :global(.task-rich-text .task-rich-file) { display: inline-flex; border-radius: 0.35rem; background: var(--muted); padding: 0.1rem 0.4rem; text-decoration: underline; }
     :global(.task-rich-text .task-rich-image) { display: inline-block; max-width: min(100%, 28rem); max-height: 22rem; border-radius: 0.35rem; vertical-align: middle; object-fit: contain; }
     :global(.task-rich-text-editable p.is-editor-empty:first-child::before) { content: 'Tulis deskripsi Task…'; color: var(--muted-foreground); pointer-events: none; float: left; height: 0; }
