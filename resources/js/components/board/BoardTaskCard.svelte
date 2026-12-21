@@ -62,25 +62,31 @@
 
 <article
     {@attach sortable.attach}
-    class="rounded-md border border-border/70 bg-card {compact ? 'p-2' : 'p-2.5'} shadow-none transition-[opacity,border-color,background-color] hover:border-border hover:bg-accent/20 {busy ? 'opacity-50' : ''} {sortable.isDragSource ? 'border-primary bg-accent shadow-lg' : ''}"
+    class="relative rounded-md border border-border/70 bg-card {compact ? 'p-2' : 'p-2.5'} shadow-none transition-[opacity,border-color,background-color] hover:border-border hover:bg-accent/20 {busy ? 'opacity-50' : ''} {sortable.isDragSource ? 'border-primary bg-accent shadow-lg' : ''}"
     aria-label={task.identifier + ' ' + task.title}
 >
-    <div class="flex items-start gap-2">
+    <Link
+        href={taskDetailUrl(task.id)}
+        preserveScroll
+        class="absolute inset-0 z-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        aria-label={'Buka task ' + task.identifier + ': ' + task.title}
+    />
+    <div class="pointer-events-none flex items-start gap-2">
         <button
             type="button"
             {@attach sortable.attachHandle}
-            class="order-2 -mr-1 -mt-1 flex size-8 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground/70 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-50"
+            class="relative z-10 order-2 -mr-1 -mt-1 flex size-8 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground/70 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-50"
             aria-label={'Seret ' + task.identifier}
             disabled={disabled || busy}
         >
             <Draggable class="size-4" aria-hidden="true" />
         </button>
         <div class="min-w-0 flex-1">
-            <Link href={taskDetailUrl(task.id)} preserveScroll class="block text-[11px] font-medium tracking-tight text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{task.identifier}</Link>
-            <Link href={taskDetailUrl(task.id)} preserveScroll class="mt-0.5 block text-sm font-medium leading-5 text-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{task.title}</Link>
+            <span class="block text-[11px] font-medium tracking-tight text-muted-foreground">{task.identifier}</span>
+            <span class="mt-0.5 block text-sm font-medium leading-5 text-foreground">{task.title}</span>
         </div>
     </div>
-    <div class="mt-2.5 flex flex-wrap gap-1.5 text-[11px]">
+    <div class="pointer-events-none mt-2.5 flex flex-wrap gap-1.5 text-[11px]">
         <span class="inline-flex min-h-6 items-center gap-1 whitespace-nowrap rounded-md border border-border/70 bg-background px-1.5 leading-none {statusColor(task.status)}"><span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>{task.status_label}</span>
         {#if task.priority_label}<span class="inline-flex min-h-6 items-center gap-1 whitespace-nowrap rounded-md border border-border/70 bg-background px-1.5 leading-none text-muted-foreground"><CircleAlert class="size-3 {priorityColor(task.priority_label)}" aria-hidden="true" />{task.priority_label}</span>{/if}
         {#if task.milestone}<span class="inline-flex min-h-6 max-w-40 items-center gap-1 whitespace-nowrap rounded-md border border-border/70 bg-background px-1.5 leading-none text-muted-foreground"><Flag class="size-3 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden="true" /><span class="truncate">{task.milestone.name}</span></span>{/if}
