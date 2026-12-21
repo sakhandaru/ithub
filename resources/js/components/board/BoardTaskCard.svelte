@@ -62,20 +62,20 @@
 
 <article
     {@attach sortable.attach}
-    class="relative rounded-md border border-border/70 bg-card {compact ? 'p-2' : 'p-2.5'} shadow-none transition-[opacity,border-color,background-color] hover:border-border hover:bg-accent/20 {busy ? 'opacity-50' : ''} {sortable.isDragSource ? 'border-primary bg-accent shadow-lg' : ''}"
+    class="relative cursor-pointer rounded-md border border-border/70 bg-card {compact ? 'p-2' : 'p-2.5'} shadow-none transition-[opacity,border-color,background-color] hover:border-border hover:bg-accent/20 {busy ? 'opacity-50' : ''} {sortable.isDragSource ? 'border-primary bg-accent shadow-lg' : ''}"
     aria-label={task.identifier + ' ' + task.title}
 >
     <Link
         href={taskDetailUrl(task.id)}
         preserveScroll
-        class="absolute inset-0 z-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        class="absolute inset-0 z-10 block rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         aria-label={'Buka task ' + task.identifier + ': ' + task.title}
     />
     <div class="pointer-events-none flex items-start gap-2">
         <button
             type="button"
             {@attach sortable.attachHandle}
-            class="relative z-10 order-2 -mr-1 -mt-1 flex size-8 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground/70 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-50"
+            class="relative z-20 order-2 -mr-1 -mt-1 flex size-8 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground/70 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-50"
             aria-label={'Seret ' + task.identifier}
             disabled={disabled || busy}
         >
@@ -94,5 +94,5 @@
         {#if task.due_date}<span class="inline-flex min-h-6 items-center gap-1 whitespace-nowrap rounded-md border border-border/70 bg-background px-1.5 leading-none {isOverdue(task) ? 'text-destructive' : 'text-muted-foreground'}"><CalendarDays class="size-3 shrink-0 {isOverdue(task) ? 'text-destructive' : 'text-slate-500 dark:text-slate-400'}" aria-hidden="true" />{task.due_date}</span>{/if}
         <PersonChip user={task.assignee} size="size-4" class="max-w-full" />
     </div>
-    {#if isOverdue(task)}<p class="mt-2 text-[11px] font-medium text-destructive">Deadline terlewat</p>{/if}
+    {#if isOverdue(task)}<p class="pointer-events-none mt-2 text-[11px] font-medium text-destructive">Deadline terlewat</p>{/if}
 </article>
