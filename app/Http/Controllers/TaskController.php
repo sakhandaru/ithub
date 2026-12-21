@@ -156,6 +156,7 @@ class TaskController extends Controller
                 || $workspace->memberships()->where('user_id', $request->user()->id)->whereIn('role', [WorkspaceRole::Owner->value, WorkspaceRole::WorkspaceAdmin->value])->exists()
                 || UnitLead::query()->where('unit_id', $project->unit_id)->where('user_id', $request->user()->id)->exists(),
             'projectMembers' => $project->memberships()->with('user:id,name,avatar')->get()->map(fn ($membership): array => ['id' => $membership->user->id, 'name' => $membership->user->name, 'avatar' => $membership->user->avatar])->values(),
+            'labels' => $project->labels()->orderBy('name')->get(['id', 'name']),
             'filterMilestones' => $project->milestones()->orderBy('name')->get(['id', 'name']),
             'filterModules' => $project->modules()->orderBy('name')->get(['id', 'name']),
             'filterReleases' => $project->releases()->orderByDesc('target_date')->orderBy('name')->get(['id', 'name']),

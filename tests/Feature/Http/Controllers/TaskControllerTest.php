@@ -17,10 +17,12 @@ test('a project admin can create and attach a label while creating a task', func
         'name' => 'Portal Internal', 'identifier' => 'PORTAL', 'unit_id' => $workspace->units->first()->id,
         'visibility' => 'workspace', 'status' => 'active',
     ]);
+    $existingLabel = $project->labels()->create(['name' => 'Urgent review']);
 
     $this->actingAs($owner)
         ->post(route('workspaces.projects.tasks.store', [$workspace, $project]), [
             'title' => 'Siapkan rilis',
+            'label_ids' => [$existingLabel->id],
             'new_label' => 'Rilis berikutnya',
         ])
         ->assertRedirect()
@@ -28,7 +30,8 @@ test('a project admin can create and attach a label while creating a task', func
 
     $task = Task::query()->where('title', 'Siapkan rilis')->firstOrFail();
     $label = Label::query()->where('project_id', $project->id)->where('name', 'Rilis berikutnya')->firstOrFail();
-    expect($task->labels()->whereKey($label->id)->exists())->toBeTrue();
+    expect($task->labels()->whereKey($label->id)->exists())->toBeTrue()
+        ->and($task->labels()->whereKey($existingLabel->id)->exists())->toBeTrue();
 });
 
 test('a contributor can create and attach a label while creating a task', function (): void {
@@ -53,6 +56,29 @@ test('a contributor can create and attach a label while creating a task', functi
     $task = Task::query()->where('title', 'Task tanpa izin')->firstOrFail();
     $label = Label::query()->where('project_id', $project->id)->where('name', 'Rilis berikutnya')->firstOrFail();
     expect($task->labels()->whereKey($label->id)->exists())->toBeTrue();
+});
+
+test('a task cannot use a label from another project', function (): void {
+    $owner = User::factory()->create();
+    $workspace = app(CreateWorkspace::class)->handle($owner, 'Engineering', 'Asia/Jakarta');
+    $project = app(CreateProject::class)->handle($owner, $workspace, [
+        'name' => 'Portal Internal', 'identifier' => 'PORTAL', 'unit_id' => $workspace->units->first()->id,
+        'visibility' => 'workspace', 'status' => 'active',
+    ]);
+    $otherProject = app(CreateProject::class)->handle($owner, $workspace, [
+        'name' => 'Infra Internal', 'identifier' => 'INFRA', 'unit_id' => $workspace->units->first()->id,
+        'visibility' => 'workspace', 'status' => 'active',
+    ]);
+    $foreignLabel = $otherProject->labels()->create(['name' => 'Infra only']);
+
+    $this->actingAs($owner)
+        ->post(route('workspaces.projects.tasks.store', [$workspace, $project]), [
+            'title' => 'Task invalid',
+            'label_ids' => [$foreignLabel->id],
+        ])
+        ->assertSessionHasErrors('label_ids');
+
+    expect(Task::query()->where('title', 'Task invalid')->exists())->toBeFalse();
 });
 
 test('project members can be tagged when creating and updating a task', function () {

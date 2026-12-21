@@ -35,6 +35,8 @@ class StoreTaskRequest extends FormRequest
             'milestone_id' => ['nullable', 'ulid', 'exists:milestones,id'],
             'module_id' => ['nullable', 'ulid', 'exists:modules,id'],
             'release_id' => ['nullable', 'ulid', 'exists:releases,id'],
+            'label_ids' => ['nullable', 'array'],
+            'label_ids.*' => ['required', 'ulid', 'distinct', 'exists:labels,id'],
             'new_label' => ['nullable', 'string', 'max:60'],
             'mentioned_user_ids' => ['nullable', 'array'],
             'mentioned_user_ids.*' => ['integer', 'distinct', 'exists:users,id'],
@@ -52,6 +54,11 @@ class StoreTaskRequest extends FormRequest
 
             if (filled($this->input('new_label')) && $project->labels()->where('name', trim((string) $this->input('new_label')))->exists()) {
                 $validator->errors()->add('new_label', 'Tag dengan nama tersebut sudah ada di Project ini.');
+            }
+
+            $labelIds = $this->input('label_ids', []);
+            if (is_array($labelIds) && $labelIds !== [] && $project->labels()->whereIn('id', $labelIds)->count() !== count($labelIds)) {
+                $validator->errors()->add('label_ids', 'Semua tag harus berasal dari Project yang sama.');
             }
 
             foreach (['assignee_id', 'requester_id'] as $field) {

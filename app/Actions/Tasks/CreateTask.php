@@ -24,8 +24,9 @@ final class CreateTask
                 $attributes['release_id'] = $this->resolveTaskRelease->handle($project, $attributes);
             }
             $mentionedUserIds = $attributes['mentioned_user_ids'] ?? [];
+            $labelIds = $attributes['label_ids'] ?? [];
             $newLabelName = trim((string) ($attributes['new_label'] ?? ''));
-            $attributes = Arr::except($attributes, ['mentioned_user_ids', 'new_label']);
+            $attributes = Arr::except($attributes, ['mentioned_user_ids', 'label_ids', 'new_label']);
             $lockedProject = Project::query()->whereKey($project->getKey())->lockForUpdate()->firstOrFail();
             $lockedProject->loadMissing('unit');
             $number = max($lockedProject->next_task_number, ($lockedProject->tasks()->max('number') ?? 0) + 1);
@@ -41,6 +42,7 @@ final class CreateTask
                 'created_by_id' => $creator->getKey(),
                 'assignee_id' => $attributes['assignee_id'] ?? $lockedProject->default_assignee_id ?? $lockedProject->unit?->default_assignee_id,
             ]);
+            $task->labels()->sync($labelIds);
             if ($newLabelName !== '') {
                 $task->labels()->create(['project_id' => $lockedProject->getKey(), 'name' => $newLabelName]);
             }
@@ -53,6 +55,7 @@ final class CreateTask
                     'identifier' => $task->identifier,
                     'title' => $task->title,
                     'status' => $task->status->value,
+                    'label_ids' => $labelIds,
                     'new_label' => $newLabelName !== '' ? $newLabelName : null,
                     'mentioned_user_ids' => $mentionedUserIds,
                 ],
