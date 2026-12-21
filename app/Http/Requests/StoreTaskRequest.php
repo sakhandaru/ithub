@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Enums\ProjectRole;
 use App\Enums\TaskStatus;
+use App\Models\Label;
 use App\Models\Project;
 use App\Models\Task;
 use Illuminate\Foundation\Http\FormRequest;
@@ -35,6 +36,7 @@ class StoreTaskRequest extends FormRequest
             'milestone_id' => ['nullable', 'ulid', 'exists:milestones,id'],
             'module_id' => ['nullable', 'ulid', 'exists:modules,id'],
             'release_id' => ['nullable', 'ulid', 'exists:releases,id'],
+            'new_label' => ['nullable', 'string', 'max:60'],
             'mentioned_user_ids' => ['nullable', 'array'],
             'mentioned_user_ids.*' => ['integer', 'distinct', 'exists:users,id'],
         ];
@@ -47,6 +49,14 @@ class StoreTaskRequest extends FormRequest
             $project = $this->route('project');
             if (! $project instanceof Project) {
                 return;
+            }
+
+            if (filled($this->input('new_label')) && ! $this->user()?->can('create', [Label::class, $project])) {
+                $validator->errors()->add('new_label', 'Hanya Project Admin yang dapat membuat tag.');
+            }
+
+            if (filled($this->input('new_label')) && $project->labels()->where('name', trim((string) $this->input('new_label')))->exists()) {
+                $validator->errors()->add('new_label', 'Tag dengan nama tersebut sudah ada di Project ini.');
             }
 
             foreach (['assignee_id', 'requester_id'] as $field) {

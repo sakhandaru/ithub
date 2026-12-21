@@ -3,11 +3,55 @@
 use App\Actions\Projects\CreateProject;
 use App\Actions\Tasks\CreateTask;
 use App\Actions\Workspaces\CreateWorkspace;
+use App\Models\Label;
 use App\Models\SavedView;
 use App\Models\Task;
 use App\Models\User;
 use App\Notifications\TaskNotification;
 use Illuminate\Support\Facades\Notification;
+
+test('a project admin can create and attach a label while creating a task', function (): void {
+    $owner = User::factory()->create();
+    $workspace = app(CreateWorkspace::class)->handle($owner, 'Engineering', 'Asia/Jakarta');
+    $project = app(CreateProject::class)->handle($owner, $workspace, [
+        'name' => 'Portal Internal', 'identifier' => 'PORTAL', 'unit_id' => $workspace->units->first()->id,
+        'visibility' => 'workspace', 'status' => 'active',
+    ]);
+
+    $this->actingAs($owner)
+        ->post(route('workspaces.projects.tasks.store', [$workspace, $project]), [
+            'title' => 'Siapkan rilis',
+            'new_label' => 'Rilis berikutnya',
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $task = Task::query()->where('title', 'Siapkan rilis')->firstOrFail();
+    $label = Label::query()->where('project_id', $project->id)->where('name', 'Rilis berikutnya')->firstOrFail();
+    expect($task->labels()->whereKey($label->id)->exists())->toBeTrue();
+});
+
+test('a contributor cannot create a label while creating a task', function (): void {
+    $owner = User::factory()->create();
+    $contributor = User::factory()->create();
+    $workspace = app(CreateWorkspace::class)->handle($owner, 'Engineering', 'Asia/Jakarta');
+    $workspace->memberships()->create(['user_id' => $contributor->id, 'role' => 'member', 'invited_by_id' => $owner->id, 'joined_at' => now()]);
+    $project = app(CreateProject::class)->handle($owner, $workspace, [
+        'name' => 'Portal Internal', 'identifier' => 'PORTAL', 'unit_id' => $workspace->units->first()->id,
+        'visibility' => 'workspace', 'status' => 'active',
+    ]);
+    $project->memberships()->create(['user_id' => $contributor->id, 'role' => 'contributor', 'joined_at' => now()]);
+
+    $this->actingAs($contributor)
+        ->post(route('workspaces.projects.tasks.store', [$workspace, $project]), [
+            'title' => 'Task tanpa izin',
+            'new_label' => 'Rilis berikutnya',
+        ])
+        ->assertSessionHasErrors('new_label');
+
+    expect(Task::query()->where('title', 'Task tanpa izin')->exists())->toBeFalse()
+        ->and(Label::query()->where('project_id', $project->id)->exists())->toBeFalse();
+});
 
 test('project members can be tagged when creating and updating a task', function () {
     Notification::fake();

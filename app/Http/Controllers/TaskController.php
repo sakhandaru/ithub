@@ -174,6 +174,7 @@ class TaskController extends Controller
             'activeSavedViewId' => $activeSavedView?->id,
             'savedViewWarnings' => $savedViewWarnings,
             'canCreate' => $request->user()->can('create', [Task::class, $project]),
+            'canManageLabels' => $request->user()->can('update', $project),
             'canManage' => $request->user()->can('update', $selectedTask ?? $project),
             'canBulkUpdate' => $request->user()->can('update', $project),
             'view' => $view,

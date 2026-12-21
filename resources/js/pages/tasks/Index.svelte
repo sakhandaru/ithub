@@ -83,14 +83,14 @@
     type Pagination = { current_page: number; last_page: number; total: number; from: number | null; to: number | null; previous_url: string | null; next_url: string | null };
     type TaskDetailProps = ComponentProps<typeof TaskDetail>;
     type LegacySavedView = { id: string; name: string; query: Record<string, string | number | undefined>; grouping: SavedView['grouping']; compact: boolean };
-    let { workspace, project, tasks, scheduledTasks = [], selectedTask, taskDetail, pagination, editableTaskIds, filters, statuses, priorities, filterMembers, projectMembers, filterMilestones, filterModules, filterReleases, savedViews: initialSavedViews, activeSavedViewId: initialActiveSavedViewId, savedViewWarnings, canCreate, canAssign, canBulkUpdate, view, milestones, modules, releases, allowedTransitions }: {
+    let { workspace, project, tasks, scheduledTasks = [], selectedTask, taskDetail, pagination, editableTaskIds, filters, statuses, priorities, filterMembers, projectMembers, filterMilestones, filterModules, filterReleases, savedViews: initialSavedViews, activeSavedViewId: initialActiveSavedViewId, savedViewWarnings, canCreate, canManageLabels, canAssign, canBulkUpdate, view, milestones, modules, releases, allowedTransitions }: {
         workspace: Workspace; project: Project; tasks: Task[]; selectedTask: Task | null;
         taskDetail: TaskDetailProps | null;
         scheduledTasks?: Task[];
         pagination: Pagination;
         editableTaskIds: string[];
         filters: { status: string; priority: string; assignee: string; requester: string; milestone: string; module: string; release: string; preset: string; no_deadline: boolean; no_evidence: boolean; search: string; sort: string; direction: string };
-        statuses: Option[]; priorities: Option[]; filterMembers: Member[]; projectMembers: Member[]; filterMilestones: Milestone[]; filterModules: Module[]; filterReleases: Release[]; savedViews: SavedView[]; activeSavedViewId: string | null; savedViewWarnings: string[]; canCreate: boolean; canAssign: boolean; canBulkUpdate: boolean; view: 'list' | 'board' | 'calendar' | 'gantt'; milestones: Milestone[]; modules: Module[]; releases: Release[]; allowedTransitions: Record<string, string[]>;
+        statuses: Option[]; priorities: Option[]; filterMembers: Member[]; projectMembers: Member[]; filterMilestones: Milestone[]; filterModules: Module[]; filterReleases: Release[]; savedViews: SavedView[]; activeSavedViewId: string | null; savedViewWarnings: string[]; canCreate: boolean; canManageLabels: boolean; canAssign: boolean; canBulkUpdate: boolean; view: 'list' | 'board' | 'calendar' | 'gantt'; milestones: Milestone[]; modules: Module[]; releases: Release[]; allowedTransitions: Record<string, string[]>;
     } = $props();
     const timelineTasks = $derived(scheduledTasks.length > 0 ? scheduledTasks : tasks.filter((task) => task.due_date !== null));
     let compact = $state(false);
@@ -736,6 +736,16 @@
                 <div class="grid gap-3 border-t border-border/70 pt-4">
                     <div class="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center"><div class="flex items-center gap-2 text-sm text-muted-foreground"><Flag class="size-4" aria-hidden="true" />Milestone</div><Select value={createMilestoneId} onValueChange={(value) => { createMilestoneId = value; }}><SelectTrigger id="create-task-milestone" class="h-9 w-fit min-w-0 max-w-full justify-self-start rounded-md border border-border/50 bg-muted/40 px-2 text-sm shadow-none hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring"><span class="truncate px-1.5">{milestones.find((milestone) => milestone.id === createMilestoneId)?.name ?? 'Tanpa milestone'}</span></SelectTrigger><SelectContent><SelectItem value="none">Tanpa milestone</SelectItem>{#each milestones as milestone (milestone.id)}<SelectItem value={milestone.id}>{milestone.name}</SelectItem>{/each}</SelectContent></Select><input type="hidden" name="milestone_id" value={createMilestoneId === 'none' ? '' : createMilestoneId} /></div>
                 </div>
+                {#if canManageLabels}
+                    <div class="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-start">
+                        <label for="create-task-new-label" class="flex min-h-9 items-center gap-2 text-sm text-muted-foreground"><Hashtag class="size-4" aria-hidden="true" />Tag baru</label>
+                        <div class="grid gap-1">
+                            <Input id="create-task-new-label" name="new_label" maxlength={60} placeholder="Buat tag dan pasang ke Task" class="h-9 max-w-sm rounded-md border-border/50 bg-muted/40 text-sm shadow-none focus-visible:ring-2 focus-visible:ring-ring" />
+                            <p class="text-xs text-muted-foreground">Tag akan dibuat dan langsung dipasang saat Task disimpan.</p>
+                            <InputError message={errors.new_label} />
+                        </div>
+                    </div>
+                {/if}
                 <ProjectMemberTagPicker members={projectMembers} bind:selectedIds={createMentionIds} />
                 <InputError message={errors.mentioned_user_ids} />
                 <div class="grid gap-1.5"><div class="flex items-center gap-2 text-xs text-muted-foreground"><TextAlignLeft class="size-3.5" aria-hidden="true" /><Label for="create-task-description" class="font-normal">Deskripsi <span>(opsional)</span></Label></div><textarea id="create-task-description" name="description" rows={3} maxlength={10000} placeholder="Tambahkan konteks pekerjaan..." class="min-h-20 w-full resize-y border-0 bg-transparent px-0 py-1 text-sm leading-6 outline-none placeholder:text-muted-foreground/60 focus-visible:ring-0"></textarea><InputError message={errors.description} /></div>
