@@ -4,7 +4,6 @@ namespace App\Http\Requests;
 
 use App\Enums\ProjectRole;
 use App\Enums\TaskStatus;
-use App\Models\Label;
 use App\Models\Project;
 use App\Models\Task;
 use Illuminate\Foundation\Http\FormRequest;
@@ -49,10 +48,6 @@ class StoreTaskRequest extends FormRequest
             $project = $this->route('project');
             if (! $project instanceof Project) {
                 return;
-            }
-
-            if (filled($this->input('new_label')) && ! $this->user()?->can('create', [Label::class, $project])) {
-                $validator->errors()->add('new_label', 'Hanya Project Admin yang dapat membuat tag.');
             }
 
             if (filled($this->input('new_label')) && $project->labels()->where('name', trim((string) $this->input('new_label')))->exists()) {

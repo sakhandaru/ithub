@@ -31,7 +31,7 @@ test('a project admin can create and attach a label while creating a task', func
     expect($task->labels()->whereKey($label->id)->exists())->toBeTrue();
 });
 
-test('a contributor cannot create a label while creating a task', function (): void {
+test('a contributor can create and attach a label while creating a task', function (): void {
     $owner = User::factory()->create();
     $contributor = User::factory()->create();
     $workspace = app(CreateWorkspace::class)->handle($owner, 'Engineering', 'Asia/Jakarta');
@@ -47,10 +47,12 @@ test('a contributor cannot create a label while creating a task', function (): v
             'title' => 'Task tanpa izin',
             'new_label' => 'Rilis berikutnya',
         ])
-        ->assertSessionHasErrors('new_label');
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
 
-    expect(Task::query()->where('title', 'Task tanpa izin')->exists())->toBeFalse()
-        ->and(Label::query()->where('project_id', $project->id)->exists())->toBeFalse();
+    $task = Task::query()->where('title', 'Task tanpa izin')->firstOrFail();
+    $label = Label::query()->where('project_id', $project->id)->where('name', 'Rilis berikutnya')->firstOrFail();
+    expect($task->labels()->whereKey($label->id)->exists())->toBeTrue();
 });
 
 test('project members can be tagged when creating and updating a task', function () {
