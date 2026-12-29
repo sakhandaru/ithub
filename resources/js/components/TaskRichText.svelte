@@ -183,8 +183,14 @@
         },
         renderHTML({ HTMLAttributes }) {
             const safeHref = safeAttachmentPath(String(HTMLAttributes.href ?? ''), false);
+            const label = String(HTMLAttributes.label ?? 'Unduh file');
 
-            return ['a', { href: safeHref, 'data-task-file': '', class: 'task-rich-file', target: '_blank', rel: 'noopener noreferrer' }, String(HTMLAttributes.label ?? 'Unduh file')];
+            return [
+                'a',
+                { href: safeHref, 'data-task-file': '', class: 'task-rich-file', target: '_blank', rel: 'noopener noreferrer', title: label },
+                ['http://www.w3.org/2000/svg svg', { viewBox: '0 0 32 32', class: 'task-rich-file-icon', 'aria-hidden': 'true' }, ['path', { d: 'M28.1,18.9L13.1,3.9c-2.5-2.6-6.6-2.6-9.2-0.1S1.3,10.5,3.9,13c0,0,0.1,0.1,0.1,0.1L6.8,16l1.4-1.4-2.9-2.9C3.6,10,3.6,7.1,5.3,5.4s4.6-1.8,6.3-0.1c0,0,0,0,0.1,0.1l14.9,14.9c1.8,1.7,1.8,4.6,0.1,6.3-1.7,1.8-4.6,1.8-6.3,0.1c0,0,0,0-0.1-0.1l-7.4-7.4c-1-1-0.9-2.6,0-3.5c1-0.9,2.5-0.9,3.5,0l4.1,4.1 1.4-1.4-4.2-4.2c-1.8-1.7-4.6-1.6-6.3,0.2-1.6,1.7-1.6,4.4,0,6.2l7.5,7.5c2.5,2.6,6.6,2.6,9.2,0.1S30.7,21.5,28.1,18.9z' }]],
+                ['span', { class: 'task-rich-file-label' }, label],
+            ];
         },
     });
 
@@ -522,7 +528,10 @@
     :global(.task-rich-text .task-mention-avatar) { display: inline-flex; width: 1.25rem; height: 1.25rem; flex: 0 0 auto; align-items: center; justify-content: center; overflow: hidden; border-radius: 9999px; font-size: 0.55rem; font-weight: 600; }
     :global(.task-rich-text .task-mention-avatar-image) { width: 100%; height: 100%; object-fit: cover; }
     :global(.task-rich-text .task-mention-label) { line-height: 1.25rem; }
-    :global(.task-rich-text .task-rich-file) { display: inline-flex; border-radius: 0.35rem; background: var(--muted); padding: 0.1rem 0.4rem; text-decoration: underline; }
+    :global(.task-rich-text .task-rich-file) { display: inline-flex; max-width: min(100%, 24rem); min-height: 1.75rem; align-items: center; gap: 0.4rem; overflow: hidden; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--muted); padding: 0.2rem 0.55rem; color: var(--foreground); text-decoration: none; vertical-align: middle; white-space: nowrap; }
+    :global(.task-rich-text .task-rich-file:hover) { background: var(--accent); }
+    :global(.task-rich-text .task-rich-file-icon) { width: 1rem; height: 1rem; flex: 0 0 auto; fill: currentColor; color: var(--muted-foreground); }
+    :global(.task-rich-text .task-rich-file-label) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     :global(.task-rich-text .task-rich-image) { display: inline-block; max-width: min(100%, 28rem); max-height: 22rem; border-radius: 0.35rem; vertical-align: middle; object-fit: contain; }
     :global(.task-rich-text-editable p.is-editor-empty:first-child::before) { content: 'Tulis deskripsi Task…'; color: var(--muted-foreground); pointer-events: none; float: left; height: 0; }
 </style>
