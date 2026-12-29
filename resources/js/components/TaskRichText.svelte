@@ -312,6 +312,17 @@
         activeEditor.chain().focus().extendMarkRange('link').setLink({ href: safeUrl }).run();
     }
 
+    function insertMentionTrigger(): void {
+        const activeEditor = editor;
+        if (!activeEditor) return;
+
+        const position = activeEditor.state.selection.from;
+        const previousCharacter = position > 0 ? activeEditor.state.doc.textBetween(position - 1, position, '\n', '\0') : '';
+        const prefix = previousCharacter && !/[\s([{]/u.test(previousCharacter) ? ' ' : '';
+
+        activeEditor.chain().focus().insertContent(`${prefix}@`).run();
+    }
+
     function chooseMention(member: Member): void {
         editor?.chain().focus().deleteRange({ from: mentionFrom, to: mentionTo }).insertContent({
             type: 'text',
@@ -454,6 +465,7 @@
     <div class="overflow-hidden rounded-lg border border-border/80 bg-background focus-within:border-ring/70 focus-within:ring-2 focus-within:ring-ring/15">
         <div class="flex min-w-0 items-center gap-0.5 overflow-x-auto border-b border-border/70 px-1.5 py-1" role="toolbar" aria-label="Format deskripsi Task">
             {#if uploadFile}<label class="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-within:ring-2 focus-within:ring-ring" aria-label="Lampirkan file" title={uploading ? 'Mengunggah file…' : 'Lampirkan file'} aria-busy={uploading}><Attachment class="size-4" aria-hidden="true" /><input type="file" accept=".csv,.doc,.docx,.jpeg,.jpg,.pdf,.png,.txt,.webp,.xls,.xlsx" multiple class="sr-only" disabled={uploading} onchange={(event) => { void insertFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} /></label>{/if}
+            <Button type="button" variant="ghost" size="icon" class="size-7 shrink-0 text-muted-foreground" aria-label="Tandai anggota dengan mention" title="Tandai anggota" onpointerdown={(event) => event.preventDefault()} onclick={insertMentionTrigger}><span class="text-sm font-semibold" aria-hidden="true">@</span></Button>
             <Select value={blockStyle} onValueChange={setBlock}>
                 <SelectTrigger id="task-description-block-style" aria-label="Gaya teks" class="h-7 w-32 shrink-0 justify-between border-transparent bg-transparent px-1.5 text-xs shadow-none hover:bg-muted/50 focus:ring-2">
                     <span class={blockStyle === '1' ? 'text-sm font-semibold' : blockStyle === '2' ? 'text-xs font-semibold' : blockStyle === '3' ? 'text-xs font-medium' : 'text-xs'}>{blockStyle === '1' ? 'Heading 1' : blockStyle === '2' ? 'Heading 2' : blockStyle === '3' ? 'Heading 3' : 'Paragraf'}</span>
