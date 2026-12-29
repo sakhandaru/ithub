@@ -46,7 +46,6 @@
     } = $props();
 
     let element = $state<HTMLDivElement>();
-    let mentionContainer = $state<HTMLDivElement>();
     let editor: Editor | null = null;
     let serialized = $state('');
     let selectedMentionIds = $state<string[]>([]);
@@ -234,6 +233,12 @@
         selectedMentionIds = [...ids];
     }
 
+    function attachMentionMenu(node: HTMLElement): () => void {
+        document.body.append(node);
+
+        return () => node.remove();
+    }
+
     async function insertFiles(files: File[], insertionPosition = editor?.state.selection.from): Promise<void> {
         if (!uploadFile || files.length === 0) return;
         uploading = true;
@@ -313,7 +318,7 @@
     }
 
     function updateMentionMenu(activeEditor: Editor): void {
-        if (!element || !mentionContainer) return;
+        if (!element) return;
 
         const selectionAnchor = activeEditor.state.selection.$from;
         const blockStart = selectionAnchor.start();
@@ -333,9 +338,11 @@
         mentionMenuOpen = true;
         element.setAttribute('aria-autocomplete', 'list');
         const cursor = activeEditor.view.coordsAtPos(mentionTo);
-        const container = mentionContainer.getBoundingClientRect();
-        mentionMenuTop = cursor.bottom - container.top + 4;
-        mentionMenuLeft = Math.max(0, Math.min(cursor.left - container.left, container.width - 288));
+        const menuHeight = Math.min(Math.max(filteredMembers.length, 1) * 44 + 8, 264);
+        mentionMenuTop = cursor.bottom + menuHeight + 8 <= window.innerHeight
+            ? cursor.bottom + 4
+            : Math.max(8, cursor.top - menuHeight - 4);
+        mentionMenuLeft = Math.max(8, Math.min(cursor.left, window.innerWidth - 296));
         if (filteredMembers.length > 0) {
             element?.setAttribute('aria-activedescendant', `task-mention-option-${filteredMembers[activeMentionIndex].id}`);
         } else {
@@ -407,7 +414,7 @@
 </script>
 
 {#if !readonly}
-    <div class="overflow-visible rounded-lg border border-border/80 bg-background focus-within:border-ring/70 focus-within:ring-2 focus-within:ring-ring/15">
+    <div class="overflow-hidden rounded-lg border border-border/80 bg-background focus-within:border-ring/70 focus-within:ring-2 focus-within:ring-ring/15">
         <div class="flex min-w-0 items-center gap-1 overflow-x-auto border-b border-border/70 px-2 py-1.5" role="toolbar" aria-label="Format deskripsi Task">
             {#if uploadFile}<label class="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-within:ring-2 focus-within:ring-ring" aria-label="Lampirkan file" title={uploading ? 'Mengunggah file…' : 'Lampirkan file'} aria-busy={uploading}><Attachment class="size-5" aria-hidden="true" /><input type="file" accept=".csv,.doc,.docx,.jpeg,.jpg,.pdf,.png,.txt,.webp,.xls,.xlsx" multiple class="sr-only" disabled={uploading} onchange={(event) => { void insertFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} /></label>{/if}
             <Select value={blockStyle} onValueChange={setBlock}>
@@ -439,10 +446,10 @@
         <input type="hidden" name="description" value={serialized} />
         <input type="hidden" name="mentioned_user_ids_present" value="1" />
         {#each selectedMentionIds as id}<input type="hidden" name="mentioned_user_ids[]" value={id} />{/each}
-        <div class="relative px-3" bind:this={mentionContainer}>
+        <div class="relative px-3">
             <div bind:this={element} aria-label="Editor deskripsi Task"></div>
             {#if mentionMenuOpen}
-                <div class="absolute z-50 w-72 max-w-full overflow-hidden rounded-md border border-border bg-popover py-1 text-popover-foreground shadow-lg" style={`top: ${mentionMenuTop}px; left: ${mentionMenuLeft}px;`} role="listbox" aria-label="Anggota yang cocok">
+                <div {@attach attachMentionMenu} class="fixed z-50 max-h-64 w-72 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-md border border-border bg-popover py-1 text-popover-foreground shadow-lg" style={`top: ${mentionMenuTop}px; left: ${mentionMenuLeft}px;`} role="listbox" aria-label="Anggota yang cocok">
                     {#each filteredMembers as member, index (member.id)}
                         <button id={`task-mention-option-${member.id}`} type="button" role="option" aria-selected={index === activeMentionIndex} class="flex min-h-11 w-full items-center gap-2 px-3 text-left hover:bg-accent aria-selected:bg-accent" onpointerdown={(event) => event.preventDefault()} onclick={() => chooseMention(member)}>
                             <UserAvatar user={member} size="size-8" label={false} />
@@ -454,10 +461,10 @@
         </div>
     </div>
 {/if}
-{#if readonly}<div class="relative" bind:this={mentionContainer}>
+{#if readonly}<div class="relative">
     <div bind:this={element} aria-label="Deskripsi Task"></div>
     {#if !readonly && mentionMenuOpen}
-        <div class="absolute z-50 w-72 max-w-full overflow-hidden rounded-md border border-border bg-popover py-1 text-popover-foreground shadow-lg" style={`top: ${mentionMenuTop}px; left: ${mentionMenuLeft}px;`} role="listbox" aria-label="Anggota yang cocok">
+        <div {@attach attachMentionMenu} class="fixed z-50 max-h-64 w-72 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-md border border-border bg-popover py-1 text-popover-foreground shadow-lg" style={`top: ${mentionMenuTop}px; left: ${mentionMenuLeft}px;`} role="listbox" aria-label="Anggota yang cocok">
             {#each filteredMembers as member, index (member.id)}
                 <button id={`task-mention-option-${member.id}`} type="button" role="option" aria-selected={index === activeMentionIndex} class="flex min-h-11 w-full items-center gap-2 px-3 text-left hover:bg-accent aria-selected:bg-accent" onpointerdown={(event) => event.preventDefault()} onclick={() => chooseMention(member)}>
                     <UserAvatar user={member} size="size-8" label={false} />
