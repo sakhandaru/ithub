@@ -14,7 +14,7 @@
     import TrashCan from 'carbon-icons-svelte/lib/TrashCan.svelte';
     import { Button } from '@/components/ui/button';
     import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select';
-    import UserAvatar from '@/components/UserAvatar.svelte';
+    import PersonChip from '@/components/PersonChip.svelte';
     import { avatarColor } from '@/lib/avatar-color';
     import { getInitials } from '@/lib/initials';
 
@@ -359,6 +359,7 @@
             const direction = event.key === 'ArrowDown' ? 1 : -1;
             activeMentionIndex = (activeMentionIndex + direction + filteredMembers.length) % filteredMembers.length;
             element?.setAttribute('aria-activedescendant', `task-mention-option-${filteredMembers[activeMentionIndex].id}`);
+            requestAnimationFrame(() => document.getElementById(`task-mention-option-${filteredMembers[activeMentionIndex].id}`)?.scrollIntoView({ block: 'nearest' }));
 
             return true;
         }
@@ -449,11 +450,10 @@
         <div class="relative px-3">
             <div bind:this={element} aria-label="Editor deskripsi Task"></div>
             {#if mentionMenuOpen}
-                <div {@attach attachMentionMenu} class="fixed z-50 max-h-64 w-72 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-md border border-border bg-popover py-1 text-popover-foreground shadow-lg" style={`top: ${mentionMenuTop}px; left: ${mentionMenuLeft}px;`} role="listbox" aria-label="Anggota yang cocok">
+                <div {@attach attachMentionMenu} class="fixed z-50 max-h-64 w-72 max-w-[calc(100vw-1rem)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-md border border-border bg-popover p-1.5 text-popover-foreground shadow-lg" style={`top: ${mentionMenuTop}px; left: ${mentionMenuLeft}px;`} role="listbox" aria-label="Anggota yang cocok">
                     {#each filteredMembers as member, index (member.id)}
-                        <button id={`task-mention-option-${member.id}`} type="button" role="option" aria-selected={index === activeMentionIndex} class="flex min-h-11 w-full items-center gap-2 px-3 text-left hover:bg-accent aria-selected:bg-accent" onpointerdown={(event) => event.preventDefault()} onclick={() => chooseMention(member)}>
-                            <UserAvatar user={member} size="size-8" label={false} />
-                            <span class="min-w-0"><span class="block truncate text-sm font-medium">{member.name}</span><span class="block truncate text-xs text-muted-foreground">{member.email}</span></span>
+                        <button id={`task-mention-option-${member.id}`} type="button" role="option" aria-selected={index === activeMentionIndex} class="flex min-h-10 w-full items-center rounded-md px-1.5 text-left hover:bg-accent aria-selected:bg-accent" onpointerdown={(event) => event.preventDefault()} onclick={() => chooseMention(member)}>
+                            <PersonChip user={member} size="size-5" class="text-sm" />
                         </button>
                     {:else}<p class="px-3 py-2 text-xs text-muted-foreground">Tidak ada anggota yang cocok.</p>{/each}
                 </div>
@@ -464,11 +464,10 @@
 {#if readonly}<div class="relative">
     <div bind:this={element} aria-label="Deskripsi Task"></div>
     {#if !readonly && mentionMenuOpen}
-        <div {@attach attachMentionMenu} class="fixed z-50 max-h-64 w-72 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-md border border-border bg-popover py-1 text-popover-foreground shadow-lg" style={`top: ${mentionMenuTop}px; left: ${mentionMenuLeft}px;`} role="listbox" aria-label="Anggota yang cocok">
+        <div {@attach attachMentionMenu} class="fixed z-50 max-h-64 w-72 max-w-[calc(100vw-1rem)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-md border border-border bg-popover p-1.5 text-popover-foreground shadow-lg" style={`top: ${mentionMenuTop}px; left: ${mentionMenuLeft}px;`} role="listbox" aria-label="Anggota yang cocok">
             {#each filteredMembers as member, index (member.id)}
-                <button id={`task-mention-option-${member.id}`} type="button" role="option" aria-selected={index === activeMentionIndex} class="flex min-h-11 w-full items-center gap-2 px-3 text-left hover:bg-accent aria-selected:bg-accent" onpointerdown={(event) => event.preventDefault()} onclick={() => chooseMention(member)}>
-                    <UserAvatar user={member} size="size-8" label={false} />
-                    <span class="min-w-0"><span class="block truncate text-sm font-medium">{member.name}</span><span class="block truncate text-xs text-muted-foreground">{member.email}</span></span>
+                <button id={`task-mention-option-${member.id}`} type="button" role="option" aria-selected={index === activeMentionIndex} class="flex min-h-10 w-full items-center rounded-md px-1.5 text-left hover:bg-accent aria-selected:bg-accent" onpointerdown={(event) => event.preventDefault()} onclick={() => chooseMention(member)}>
+                    <PersonChip user={member} size="size-5" class="text-sm" />
                 </button>
             {:else}
                 <p class="px-3 py-2 text-xs text-muted-foreground">Tidak ada anggota yang cocok.</p>
