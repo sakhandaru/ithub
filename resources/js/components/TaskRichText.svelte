@@ -36,12 +36,13 @@
         }
     }
 
-    let { value = '', fieldName = 'description', contentLabel = 'deskripsi Task', placeholder = 'Tulis deskripsi Task…', autosave = true, mentionedUsers = [], members = [], readonly = false, saving = false, uploadFile }: {
+    let { value = '', fieldName = 'description', contentLabel = 'deskripsi Task', placeholder = 'Tulis deskripsi Task…', autosave = true, queueUploads = false, mentionedUsers = [], members = [], readonly = false, saving = false, uploadFile }: {
         value?: string;
         fieldName?: string;
         contentLabel?: string;
         placeholder?: string;
         autosave?: boolean;
+        queueUploads?: boolean;
         mentionedUsers?: Member[];
         members?: Member[];
         readonly?: boolean;
@@ -50,6 +51,7 @@
     } = $props();
 
     let element = $state<HTMLDivElement>();
+    let pendingFileInput = $state<HTMLInputElement>();
     let editor: Editor | null = null;
     let serialized = $state('');
     let selectedMentionIds = $state<string[]>([]);
@@ -62,6 +64,7 @@
     let activeMentionIndex = $state(0);
     const filteredMembers = $derived(members.filter((member) => `${member.name} ${member.email}`.toLowerCase().includes(mentionQuery.toLowerCase())).slice(0, 8));
     let uploading = $state(false);
+    let pendingFiles: File[] = [];
     let uploadError = $state('');
     let selectionVersion = $state(0);
     let blockStyle = $state('paragraph');
@@ -133,6 +136,8 @@
     function clearContent(): void {
         if (editor?.isEmpty || !window.confirm(`Kosongkan ${contentLabel}?`)) return;
         selectedMentionIds = [];
+        pendingFiles = [];
+        if (pendingFileInput) pendingFileInput.files = new DataTransfer().files;
         editor?.commands.clearContent();
     }
 
@@ -198,6 +203,26 @@
         },
     });
 
+    const TaskPendingFile = Node.create({
+        name: 'taskPendingFile',
+        inline: true,
+        group: 'inline',
+        atom: true,
+        addAttributes() {
+            return { index: { default: null }, name: { default: 'Lampiran' }, mimeType: { default: '' }, previewUrl: { default: null } };
+        },
+        renderHTML({ HTMLAttributes }) {
+            const name = String(HTMLAttributes.name ?? 'Lampiran');
+            const previewUrl = typeof HTMLAttributes.previewUrl === 'string' && HTMLAttributes.previewUrl.startsWith('blob:') ? HTMLAttributes.previewUrl : '';
+
+            if (String(HTMLAttributes.mimeType ?? '').startsWith('image/')) {
+                return ['img', { src: previewUrl, alt: name, 'data-task-pending-file': String(HTMLAttributes.index ?? ''), class: 'task-rich-image' }];
+            }
+
+            return ['span', { 'data-task-pending-file': String(HTMLAttributes.index ?? ''), class: 'task-rich-file', title: name }, ['span', { class: 'task-rich-file-label' }, name]];
+        },
+    });
+
     function initialContent(): JSONContent {
         let content: JSONContent = { type: 'doc', content: [{ type: 'paragraph' }] };
         if (value) {
@@ -249,8 +274,31 @@
         return () => node.remove();
     }
 
+    function queueFiles(files: File[], insertionPosition = editor?.state.selection.from): void {
+        if (!editor || files.length === 0) return;
+        const startIndex = pendingFiles.length;
+        pendingFiles = [...pendingFiles, ...files];
+        const transfer = new DataTransfer();
+        pendingFiles.forEach((file) => transfer.items.add(file));
+        if (pendingFileInput) pendingFileInput.files = transfer.files;
+        let position = insertionPosition ?? editor.state.selection.from;
+
+        files.forEach((file, index) => {
+            editor?.chain().insertContentAt(position, {
+                type: 'taskPendingFile',
+                attrs: { index: startIndex + index, name: file.name, mimeType: file.type, previewUrl: file.type.startsWith('image/') ? URL.createObjectURL(file) : null },
+            }).run();
+            position += 1;
+        });
+        editor.chain().focus().run();
+    }
+
     async function insertFiles(files: File[], insertionPosition = editor?.state.selection.from): Promise<void> {
-        if (!uploadFile || files.length === 0) return;
+        if (files.length === 0) return;
+        if (!uploadFile) {
+            if (queueUploads) queueFiles(files, insertionPosition);
+            return;
+        }
         uploading = true;
         uploadError = '';
 
@@ -278,7 +326,7 @@
     }
 
     function handlePaste(event: ClipboardEvent): boolean {
-        if (!uploadFile) return false;
+        if (!uploadFile && !queueUploads) return false;
         const files = Array.from(event.clipboardData?.items ?? [])
             .filter((item) => item.kind === 'file')
             .map((item) => item.getAsFile())
@@ -437,7 +485,7 @@
     onMount(() => {
         editor = new Editor({
             element: element!,
-            extensions: [StarterKit.configure({ link: { openOnClick: readonly, autolink: true, linkOnPaste: true } }), Placeholder.configure({ placeholder }), TaskMention, TaskImage, TaskFile],
+            extensions: [StarterKit.configure({ link: { openOnClick: readonly, autolink: true, linkOnPaste: true } }), Placeholder.configure({ placeholder }), TaskMention, TaskImage, TaskFile, TaskPendingFile],
             content: initialContent(),
             editable: !readonly,
             editorProps: {
@@ -468,7 +516,7 @@
 {#if !readonly}
     <div class="overflow-hidden rounded-lg border border-border/80 bg-background focus-within:border-ring/70 focus-within:ring-2 focus-within:ring-ring/15">
         <div class="flex min-w-0 items-center gap-0.5 overflow-x-auto border-b border-border/70 px-1.5 py-1" role="toolbar" aria-label={`Format ${contentLabel}`}>
-            {#if uploadFile}<label class="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-within:ring-2 focus-within:ring-ring" aria-label="Lampirkan file" title={uploading ? 'Mengunggah file…' : 'Lampirkan file'} aria-busy={uploading}><Attachment class="size-4" aria-hidden="true" /><input type="file" accept=".csv,.doc,.docx,.jpeg,.jpg,.pdf,.png,.txt,.webp,.xls,.xlsx" multiple class="sr-only" disabled={uploading} onchange={(event) => { void insertFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} /></label>{/if}
+            {#if uploadFile || queueUploads}<label class="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-within:ring-2 focus-within:ring-ring" aria-label="Lampirkan file" title={uploading ? 'Mengunggah file…' : 'Lampirkan file'} aria-busy={uploading}><Attachment class="size-4" aria-hidden="true" /><input type="file" accept=".csv,.doc,.docx,.jpeg,.jpg,.pdf,.png,.txt,.webp,.xls,.xlsx" multiple class="sr-only" disabled={uploading} name={queueUploads ? 'attachments[]' : undefined} bind:this={pendingFileInput} onchange={(event) => { void insertFiles(Array.from(event.currentTarget.files ?? [])); if (!queueUploads) event.currentTarget.value = ''; }} /></label>{/if}
             <Button type="button" variant="ghost" size="icon" class="size-7 shrink-0 text-muted-foreground" aria-label="Tandai anggota dengan mention" title="Tandai anggota" onpointerdown={(event) => event.preventDefault()} onclick={insertMentionTrigger}><span class="text-sm font-semibold" aria-hidden="true">@</span></Button>
             <Select value={blockStyle} onValueChange={setBlock}>
                 <SelectTrigger id="task-description-block-style" aria-label="Gaya teks" class="h-7 w-32 shrink-0 justify-between border-transparent bg-transparent px-1.5 text-xs shadow-none hover:bg-muted/50 focus:ring-2">

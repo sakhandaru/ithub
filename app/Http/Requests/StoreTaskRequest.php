@@ -40,6 +40,8 @@ class StoreTaskRequest extends FormRequest
             'new_label' => ['nullable', 'string', 'max:60'],
             'mentioned_user_ids' => ['nullable', 'array'],
             'mentioned_user_ids.*' => ['integer', 'distinct', 'exists:users,id'],
+            'attachments' => ['nullable', 'array', 'max:10'],
+            'attachments.*' => ['file', 'max:'.config('sitop.attachments.max_size_kilobytes'), 'mimes:'.implode(',', config('sitop.attachments.allowed_extensions', []))],
         ];
     }
 
