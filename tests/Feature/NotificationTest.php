@@ -3,6 +3,16 @@
 use App\Models\User;
 use App\Notifications\TaskNotification;
 
+test('task notifications are stored immediately when the default queue uses the database', function () {
+    config(['queue.default' => 'database']);
+
+    $user = User::factory()->create();
+    $user->notify(new TaskNotification('mention', 'Anda ditandai pada Task', 'IT-1 · Siapkan rilis oleh Rekan.', '/'));
+
+    expect($user->notifications()->count())->toBe(1)
+        ->and($user->unreadNotifications()->firstOrFail()->data['kind'])->toBe('mention');
+});
+
 test('users can filter unread notifications and mark all as read', function () {
     $user = User::factory()->create();
     $user->notify(new TaskNotification('task', 'Update pertama', 'Task pertama berubah.', '/'));

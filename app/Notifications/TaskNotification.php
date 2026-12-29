@@ -2,15 +2,11 @@
 
 namespace App\Notifications;
 
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Str;
 
-class TaskNotification extends Notification implements ShouldQueue
+class TaskNotification extends Notification
 {
-    use Queueable;
-
     /**
      * Create a new notification instance.
      */
