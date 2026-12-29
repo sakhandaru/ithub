@@ -17,7 +17,8 @@ class CommentController extends Controller
 {
     public function store(StoreCommentRequest $request, Workspace $workspace, Project $project, Task $task, CreateComment $createComment): RedirectResponse
     {
-        $createComment->handle($request->user(), $task, $request->string('body')->toString());
+        $validated = $request->validated();
+        $createComment->handle($request->user(), $task, $validated['body'], $validated['mentioned_user_ids'] ?? []);
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Komentar ditambahkan.']);
 
         return back();

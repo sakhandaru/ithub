@@ -58,6 +58,7 @@
         blockers?: Blocker[];
     } = $props();
     let editing = $state(false);
+    let commentEditorKey = $state(0);
     let relationType = $state('related');
     let relationSearch = $state('');
     let relationTaskId = $state('');
@@ -194,8 +195,18 @@
 
         <section class="py-5" aria-labelledby="comments-heading">
             <div class="flex items-center justify-between gap-3"><h2 id="comments-heading" class="flex items-center gap-2 text-sm font-semibold"><Chat class="size-4 text-muted-foreground" aria-hidden="true" />Komentar</h2><span class="text-xs text-muted-foreground">{comments.length}</span></div>
-            {#if canComment}<Form {...CommentController.store.form({ workspace: workspace.id, project: project.id, task: task.id })} class="mt-3 overflow-hidden rounded-lg border border-border/70 bg-background transition-colors focus-within:border-ring/60"><label class="sr-only" for="task-comment">Tulis komentar</label><textarea id="task-comment" name="body" rows={2} maxlength={10000} placeholder="Tulis komentar..." class="w-full resize-y border-0 bg-transparent px-3 py-2.5 text-sm leading-6 outline-none placeholder:text-muted-foreground focus-visible:ring-0"></textarea><div class="flex justify-end border-t border-border/50 px-2 py-1"><Button type="submit" variant="ghost" size="sm" class="h-8 px-3 text-xs">Kirim komentar</Button></div></Form>{/if}
-            {#if comments.length > 0}<div class="mt-4 divide-y divide-border/60 border-t border-border/70">{#each comments as comment (comment.id)}<article class="group flex gap-2.5 py-3"><UserAvatar user={comment.user} size="size-6" label={false} /><div class="min-w-0 flex-1"><div class="flex min-h-6 items-center justify-between gap-3"><div class="flex min-w-0 flex-wrap items-center gap-x-2"><span class="truncate text-xs font-medium text-foreground">{comment.user?.name ?? 'Pengguna'}</span><span class="text-xs text-muted-foreground">{formatDateTime(comment.created_at, workspaceTimezone)}</span></div>{#if comment.can_delete}<Form {...CommentController.destroy.form({ workspace: workspace.id, project: project.id, task: task.id, comment: comment.id })}><Button type="submit" variant="ghost" size="sm" class="h-7 px-2 text-xs text-muted-foreground hover:text-destructive focus-visible:opacity-100 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100">Hapus</Button></Form>{/if}</div><p class="mt-1 whitespace-pre-wrap text-sm leading-5 text-foreground/80">{comment.body}</p></div></article>{/each}</div>{:else}<p class="mt-4 text-sm text-muted-foreground">Belum ada komentar.</p>{/if}
+            {#if canComment}
+                <Form {...CommentController.store.form({ workspace: workspace.id, project: project.id, task: task.id })} class="mt-3 grid gap-2" onSuccess={() => { commentEditorKey += 1; }}>
+                    {#snippet children({ errors, processing })}
+                        {#key commentEditorKey}
+                            <TaskRichText value="" fieldName="body" contentLabel="komentar" placeholder="Tulis komentar..." autosave={false} members={taggableMembers} uploadFile={canAttach ? uploadTaskFile : undefined} saving={processing} />
+                        {/key}
+                        <InputError message={errors.body} />
+                        <div class="flex justify-end"><Button type="submit" variant="ghost" size="sm" class="h-8 px-3 text-xs" disabled={processing}>{processing ? 'Mengirim...' : 'Kirim komentar'}</Button></div>
+                    {/snippet}
+                </Form>
+            {/if}
+            {#if comments.length > 0}<div class="mt-4 divide-y divide-border/60 border-t border-border/70">{#each comments as comment (comment.id)}<article class="group flex gap-2.5 py-3"><UserAvatar user={comment.user} size="size-6" label={false} /><div class="min-w-0 flex-1"><div class="flex min-h-6 items-center justify-between gap-3"><div class="flex min-w-0 flex-wrap items-center gap-x-2"><span class="truncate text-xs font-medium text-foreground">{comment.user?.name ?? 'Pengguna'}</span><span class="text-xs text-muted-foreground">{formatDateTime(comment.created_at, workspaceTimezone)}</span></div>{#if comment.can_delete}<Form {...CommentController.destroy.form({ workspace: workspace.id, project: project.id, task: task.id, comment: comment.id })}><Button type="submit" variant="ghost" size="sm" class="h-7 px-2 text-xs text-muted-foreground hover:text-destructive focus-visible:opacity-100 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100">Hapus</Button></Form>{/if}</div><div class="mt-1"><TaskRichText value={comment.body} members={taggableMembers} contentLabel="komentar" readonly /></div></div></article>{/each}</div>{:else}<p class="mt-4 text-sm text-muted-foreground">Belum ada komentar.</p>{/if}
         </section>
 
         <details class="group border-t border-border/70 py-5">

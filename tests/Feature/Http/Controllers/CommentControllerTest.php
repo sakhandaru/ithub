@@ -34,6 +34,65 @@ test('commenter can add a comment but cannot update the task', function () {
         ->assertForbidden();
 });
 
+test('a comment mention notifies a project member and avoids duplicate comment notifications', function () {
+    $owner = User::factory()->create();
+    $commenter = User::factory()->create();
+    $workspace = app(CreateWorkspace::class)->handle($owner, 'Engineering', 'Asia/Jakarta');
+    $workspace->memberships()->create(['user_id' => $commenter->id, 'role' => 'member', 'invited_by_id' => $owner->id, 'joined_at' => now()]);
+    $project = app(CreateProject::class)->handle($owner, $workspace, [
+        'name' => 'Portal Internal', 'identifier' => 'PORTAL', 'unit_id' => $workspace->units->first()->id,
+        'visibility' => 'workspace',
+    ]);
+    $project->memberships()->create(['user_id' => $commenter->id, 'role' => 'commenter', 'joined_at' => now()]);
+    $task = app(CreateTask::class)->handle($owner, $project, ['title' => 'Review perubahan']);
+    $body = json_encode([
+        'type' => 'doc',
+        'content' => [[
+            'type' => 'paragraph',
+            'content' => [[
+                'type' => 'text',
+                'text' => $owner->name,
+                'marks' => [['type' => 'taskMention', 'attrs' => ['id' => (string) $owner->id, 'label' => $owner->name]]],
+            ]],
+        ]],
+    ], JSON_THROW_ON_ERROR);
+
+    $this->actingAs($commenter)
+        ->post(route('workspaces.projects.tasks.comments.store', [$workspace, $project, $task]), [
+            'body' => $body,
+            'mentioned_user_ids' => [$owner->id],
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $this->assertDatabaseHas('notifications', [
+        'notifiable_id' => $owner->id,
+        'data->kind' => 'mention',
+        'data->title' => 'Anda disebut dalam komentar',
+    ]);
+    expect($owner->fresh()->notifications()->count())->toBe(1);
+});
+
+test('comments cannot mention users outside the project', function () {
+    $owner = User::factory()->create();
+    $outsider = User::factory()->create();
+    $workspace = app(CreateWorkspace::class)->handle($owner, 'Engineering', 'Asia/Jakarta');
+    $project = app(CreateProject::class)->handle($owner, $workspace, [
+        'name' => 'Portal Internal', 'identifier' => 'PORTAL', 'unit_id' => $workspace->units->first()->id,
+        'visibility' => 'workspace',
+    ]);
+    $task = app(CreateTask::class)->handle($owner, $project, ['title' => 'Review perubahan']);
+
+    $this->actingAs($owner)
+        ->post(route('workspaces.projects.tasks.comments.store', [$workspace, $project, $task]), [
+            'body' => 'Komentar',
+            'mentioned_user_ids' => [$outsider->id],
+        ])
+        ->assertSessionHasErrors('mentioned_user_ids');
+
+    $this->assertDatabaseMissing('comments', ['task_id' => $task->id, 'body' => 'Komentar']);
+});
+
 test('comment owner can delete their own comment', function () {
     $owner = User::factory()->create();
     $workspace = app(CreateWorkspace::class)->handle($owner, 'Engineering', 'Asia/Jakarta');

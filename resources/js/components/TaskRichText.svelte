@@ -36,8 +36,12 @@
         }
     }
 
-    let { value = '', mentionedUsers = [], members = [], readonly = false, saving = false, uploadFile }: {
+    let { value = '', fieldName = 'description', contentLabel = 'deskripsi Task', placeholder = 'Tulis deskripsi Task…', autosave = true, mentionedUsers = [], members = [], readonly = false, saving = false, uploadFile }: {
         value?: string;
+        fieldName?: string;
+        contentLabel?: string;
+        placeholder?: string;
+        autosave?: boolean;
         mentionedUsers?: Member[];
         members?: Member[];
         readonly?: boolean;
@@ -66,7 +70,7 @@
     let needsSaveAfterPendingWork = false;
 
     function scheduleSave(): void {
-        if (readonly) return;
+        if (readonly || !autosave) return;
         saveState = 'pending';
         if (saveTimer) clearTimeout(saveTimer);
         saveTimer = setTimeout(() => {
@@ -127,7 +131,7 @@
     }
 
     function clearContent(): void {
-        if (editor?.isEmpty || !window.confirm('Kosongkan deskripsi Task?')) return;
+        if (editor?.isEmpty || !window.confirm(`Kosongkan ${contentLabel}?`)) return;
         selectedMentionIds = [];
         editor?.commands.clearContent();
     }
@@ -433,7 +437,7 @@
     onMount(() => {
         editor = new Editor({
             element: element!,
-            extensions: [StarterKit.configure({ link: { openOnClick: readonly, autolink: true, linkOnPaste: true } }), Placeholder.configure({ placeholder: 'Tulis deskripsi Task…' }), TaskMention, TaskImage, TaskFile],
+            extensions: [StarterKit.configure({ link: { openOnClick: readonly, autolink: true, linkOnPaste: true } }), Placeholder.configure({ placeholder }), TaskMention, TaskImage, TaskFile],
             content: initialContent(),
             editable: !readonly,
             editorProps: {
@@ -463,7 +467,7 @@
 
 {#if !readonly}
     <div class="overflow-hidden rounded-lg border border-border/80 bg-background focus-within:border-ring/70 focus-within:ring-2 focus-within:ring-ring/15">
-        <div class="flex min-w-0 items-center gap-0.5 overflow-x-auto border-b border-border/70 px-1.5 py-1" role="toolbar" aria-label="Format deskripsi Task">
+        <div class="flex min-w-0 items-center gap-0.5 overflow-x-auto border-b border-border/70 px-1.5 py-1" role="toolbar" aria-label={`Format ${contentLabel}`}>
             {#if uploadFile}<label class="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-within:ring-2 focus-within:ring-ring" aria-label="Lampirkan file" title={uploading ? 'Mengunggah file…' : 'Lampirkan file'} aria-busy={uploading}><Attachment class="size-4" aria-hidden="true" /><input type="file" accept=".csv,.doc,.docx,.jpeg,.jpg,.pdf,.png,.txt,.webp,.xls,.xlsx" multiple class="sr-only" disabled={uploading} onchange={(event) => { void insertFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} /></label>{/if}
             <Button type="button" variant="ghost" size="icon" class="size-7 shrink-0 text-muted-foreground" aria-label="Tandai anggota dengan mention" title="Tandai anggota" onpointerdown={(event) => event.preventDefault()} onclick={insertMentionTrigger}><span class="text-sm font-semibold" aria-hidden="true">@</span></Button>
             <Select value={blockStyle} onValueChange={setBlock}>
@@ -491,12 +495,12 @@
             <span class="flex-1"></span>
             <Button type="button" variant="ghost" size="icon" class="size-7 shrink-0 text-muted-foreground hover:text-destructive" aria-label="Kosongkan deskripsi" title="Kosongkan deskripsi" onclick={clearContent}><TrashCan class="size-4" aria-hidden="true" /></Button>
         </div>
-        <input type="hidden" name="_autosave" value="1" />
-        <input type="hidden" name="description" value={serialized} />
-        <input type="hidden" name="mentioned_user_ids_present" value="1" />
+        {#if autosave}<input type="hidden" name="_autosave" value="1" />{/if}
+        <input type="hidden" name={fieldName} value={serialized} />
+        {#if autosave}<input type="hidden" name="mentioned_user_ids_present" value="1" />{/if}
         {#each selectedMentionIds as id}<input type="hidden" name="mentioned_user_ids[]" value={id} />{/each}
         <div class="relative px-3">
-            <div bind:this={element} aria-label="Editor deskripsi Task"></div>
+            <div bind:this={element} aria-label={`Editor ${contentLabel}`}></div>
             {#if mentionMenuOpen}
                 <div {@attach attachMentionMenu} class="fixed z-50 max-h-64 w-72 max-w-[calc(100vw-1rem)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-md border border-border bg-popover p-1.5 text-popover-foreground shadow-lg" style={`top: ${mentionMenuTop}px; left: ${mentionMenuLeft}px;`} role="listbox" aria-label="Anggota yang cocok">
                     {#each filteredMembers as member, index (member.id)}
@@ -510,7 +514,7 @@
     </div>
 {/if}
 {#if readonly}<div class="relative">
-    <div bind:this={element} aria-label="Deskripsi Task"></div>
+    <div bind:this={element} aria-label={contentLabel}></div>
     {#if !readonly && mentionMenuOpen}
         <div {@attach attachMentionMenu} class="fixed z-50 max-h-64 w-72 max-w-[calc(100vw-1rem)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-md border border-border bg-popover p-1.5 text-popover-foreground shadow-lg" style={`top: ${mentionMenuTop}px; left: ${mentionMenuLeft}px;`} role="listbox" aria-label="Anggota yang cocok">
             {#each filteredMembers as member, index (member.id)}
@@ -545,5 +549,5 @@
     :global(.task-rich-text .task-rich-file-icon) { width: 1rem; height: 1rem; flex: 0 0 auto; fill: currentColor; color: var(--muted-foreground); }
     :global(.task-rich-text .task-rich-file-label) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     :global(.task-rich-text .task-rich-image) { display: inline-block; max-width: min(100%, 28rem); max-height: 22rem; border-radius: 0.35rem; vertical-align: middle; object-fit: contain; }
-    :global(.task-rich-text-editable p.is-editor-empty:first-child::before) { content: 'Tulis deskripsi Task…'; color: var(--muted-foreground); pointer-events: none; float: left; height: 0; }
+    :global(.task-rich-text-editable p.is-editor-empty:first-child::before) { content: attr(data-placeholder); color: var(--muted-foreground); pointer-events: none; float: left; height: 0; }
 </style>
