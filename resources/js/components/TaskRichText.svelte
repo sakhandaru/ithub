@@ -407,7 +407,7 @@
 </script>
 
 {#if !readonly}
-    <div class="overflow-hidden rounded-lg border border-border/80 bg-background focus-within:border-ring/70 focus-within:ring-2 focus-within:ring-ring/15">
+    <div class="overflow-visible rounded-lg border border-border/80 bg-background focus-within:border-ring/70 focus-within:ring-2 focus-within:ring-ring/15">
         <div class="flex min-w-0 items-center gap-1 overflow-x-auto border-b border-border/70 px-2 py-1.5" role="toolbar" aria-label="Format deskripsi Task">
             {#if uploadFile}<label class="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-within:ring-2 focus-within:ring-ring" aria-label="Lampirkan file" title={uploading ? 'Mengunggah file…' : 'Lampirkan file'} aria-busy={uploading}><Attachment class="size-5" aria-hidden="true" /><input type="file" accept=".csv,.doc,.docx,.jpeg,.jpg,.pdf,.png,.txt,.webp,.xls,.xlsx" multiple class="sr-only" disabled={uploading} onchange={(event) => { void insertFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ''; }} /></label>{/if}
             <Select value={blockStyle} onValueChange={setBlock}>
