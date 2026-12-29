@@ -34,7 +34,7 @@
     import ProjectContextNav from '@/components/ProjectContextNav.svelte';
     import PersonChip from '@/components/PersonChip.svelte';
     import PersonSelect from '@/components/PersonSelect.svelte';
-    import ProjectMemberTagPicker from '@/components/ProjectMemberTagPicker.svelte';
+    import TaskRichText from '@/components/TaskRichText.svelte';
     import PageHeader from '@/components/PageHeader.svelte';
     import { globalHeaderLabels, taskBreadcrumbs } from '@/lib/page-header';
     import InputError from '@/components/InputError.svelte';
@@ -101,7 +101,6 @@
     let createStatus = $state('backlog');
     let createMilestoneId = $state('none');
     let createReleaseId = $state('');
-    let createMentionIds = $state<string[]>([]);
     let grouping = $state<'none' | 'status' | 'assignee' | 'milestone' | 'module'>('status');
     let savedViews = $state<SavedView[]>([]);
     let saveViewOpen = $state(false);
@@ -729,7 +728,7 @@
 <Dialog bind:open={createTaskOpen} onOpenChange={(open) => { createTaskOpen = open; if (open) { createPriority = 'medium'; } }}>
     <DialogContent class="max-h-[92vh] max-w-xl overflow-y-auto border-border bg-background p-0 shadow-lg">
         <div class="px-6 pb-1 pt-5 sm:px-7"><DialogTitle class="text-sm font-medium text-muted-foreground">Task:</DialogTitle></div>
-        <Form {...TaskController.store.form({ workspace: workspace.id, project: project.id })} class="grid gap-4 px-6 pb-5 sm:px-7" onSuccess={() => { createTaskOpen = false; createAssigneeId = 'none'; createPriority = 'medium'; createStatus = 'backlog'; createMilestoneId = 'none'; createReleaseId = ''; createMentionIds = []; }}>
+        <Form {...TaskController.store.form({ workspace: workspace.id, project: project.id })} class="grid gap-4 px-6 pb-5 sm:px-7" onSuccess={() => { createTaskOpen = false; createAssigneeId = 'none'; createPriority = 'medium'; createStatus = 'backlog'; createMilestoneId = 'none'; createReleaseId = ''; }}>
             {#snippet children({ errors, processing })}
                 {#if createReleaseId}<input type="hidden" name="release_id" value={createReleaseId} />{/if}
                 <div class="grid gap-2"><Label for="create-task-title" class="sr-only">Judul Task</Label><Input id="create-task-title" name="title" class="h-auto rounded-none border-0 bg-transparent px-0 text-xl font-medium shadow-none placeholder:font-light placeholder:text-muted-foreground/40 focus-visible:ring-0" required maxlength={200} placeholder="Apa yang perlu dikerjakan?" autocomplete="off" /><InputError message={errors.title} /></div>
@@ -737,10 +736,7 @@
                 <div class="grid gap-3 border-t border-border/70 pt-4">
                     <div class="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] sm:items-center"><div class="flex items-center gap-2 text-sm text-muted-foreground"><Flag class="size-4" aria-hidden="true" />Milestone</div><Select value={createMilestoneId} onValueChange={(value) => { createMilestoneId = value; }}><SelectTrigger id="create-task-milestone" class="h-9 w-fit min-w-0 max-w-full justify-self-start rounded-md border border-border/50 bg-muted/40 px-2 text-sm shadow-none hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring"><span class="truncate px-1.5">{milestones.find((milestone) => milestone.id === createMilestoneId)?.name ?? 'Tanpa milestone'}</span></SelectTrigger><SelectContent><SelectItem value="none">Tanpa milestone</SelectItem>{#each milestones as milestone (milestone.id)}<SelectItem value={milestone.id}>{milestone.name}</SelectItem>{/each}</SelectContent></Select><input type="hidden" name="milestone_id" value={createMilestoneId === 'none' ? '' : createMilestoneId} /></div>
                 </div>
-                <ProjectMemberTagPicker members={projectMembers} bind:selectedIds={createMentionIds} />
-                <InputError message={errors.mentioned_user_ids} />
-                <div class="grid gap-1.5"><div class="flex items-center gap-2 text-xs text-muted-foreground"><TextAlignLeft class="size-3.5" aria-hidden="true" /><Label for="create-task-description" class="font-normal">Deskripsi <span>(opsional)</span></Label></div><textarea id="create-task-description" name="description" rows={3} maxlength={10000} placeholder="Tambahkan konteks pekerjaan..." class="min-h-20 w-full resize-y border-0 bg-transparent px-0 py-1 text-sm leading-6 outline-none placeholder:text-muted-foreground/60 focus-visible:ring-0"></textarea><InputError message={errors.description} /></div>
-                <div class="grid gap-1.5"><div class="flex items-center gap-2 text-xs text-muted-foreground"><TextAlignLeft class="size-3.5" aria-hidden="true" /><Label for="create-task-outcome" class="font-normal">Hasil yang diharapkan <span>(opsional)</span></Label></div><textarea id="create-task-outcome" name="expected_outcome" rows={2} maxlength={10000} placeholder="Hasil akhir yang ingin dicapai..." class="min-h-14 w-full resize-y border-0 bg-transparent px-0 py-1 text-sm leading-6 outline-none placeholder:text-muted-foreground/60 focus-visible:ring-0"></textarea><InputError message={errors.expected_outcome} /></div>
+                <div class="grid gap-1.5"><div class="flex items-center gap-2 text-xs text-muted-foreground"><TextAlignLeft class="size-3.5" aria-hidden="true" /><Label for="create-task-description" class="font-normal">Deskripsi <span>(opsional)</span></Label></div><TaskRichText fieldName="description" contentLabel="deskripsi Task" placeholder="Tambahkan konteks pekerjaan..." autosave={false} members={projectMembers} /><InputError message={errors.description} /><InputError message={errors.mentioned_user_ids} /></div>
                 <div class="flex flex-col-reverse gap-2 border-t border-border/70 pt-4 sm:flex-row sm:justify-end"><Button type="button" variant="ghost" onclick={() => { createTaskOpen = false; }}>Batal</Button><Button type="submit" disabled={processing}>{processing ? 'Membuat...' : 'Buat Task'}</Button></div>
             {/snippet}
         </Form>
