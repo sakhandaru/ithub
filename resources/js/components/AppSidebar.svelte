@@ -9,6 +9,7 @@
     import BarChart3 from 'carbon-icons-svelte/lib/ChartBar.svelte';
     import ListTodo from 'carbon-icons-svelte/lib/Task.svelte';
     import ClipboardList from 'carbon-icons-svelte/lib/ListChecked.svelte';
+    import Notification from 'carbon-icons-svelte/lib/Notification.svelte';
     import Archive from 'carbon-icons-svelte/lib/Archive.svelte';
     import BookOpen from 'carbon-icons-svelte/lib/Book.svelte';
     import Document from 'carbon-icons-svelte/lib/Document.svelte';
@@ -28,6 +29,7 @@
     import { myTasks as globalMyTasks } from '@/routes';
     import { dashboard as unitDashboard } from '@/routes/units';
     import { edit as editProfile } from '@/routes/profile';
+    import { index as notificationsIndex } from '@/routes/notifications';
     import UnitSettingsController from '@/actions/App/Http/Controllers/UnitSettingsController';
     import WorkspaceSettingsController from '@/actions/App/Http/Controllers/WorkspaceSettingsController';
     import AdminManagementController from '@/actions/App/Http/Controllers/AdminManagementController';
@@ -79,6 +81,8 @@
     const isWorkActive = $derived(!isSettings && !isGuideActive);
     const isAdmin = $derived(page.props.auth?.user?.system_role === 'admin');
     const isDashboardActive = $derived(url.isCurrentUrl(dashboard(), url.currentUrl) && !isSettings);
+    const isInboxActive = $derived(url.currentUrl.startsWith('/notifications'));
+    const unreadNotificationCount = $derived(page.props.notifications?.unread_count ?? 0);
     const isUnitDashboardActive = $derived(url.currentUrl.startsWith('/units/') && url.currentUrl.endsWith('/dashboard'));
     const isUnitArchiveActive = $derived(new URL(page.url, 'http://localhost').searchParams.get('archived') === '1');
     const isProjectsIndexActive = $derived(url.currentUrl.endsWith('/projects') && !projectContext.active && !isSettings && !isUnitArchiveActive);
@@ -318,6 +322,10 @@
                             <Link href={toUrl(globalMyTasks())} class="flex min-h-9 items-center gap-2.5 rounded-md px-2 text-sm hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring {isGlobalMyTasksActive ? 'bg-sidebar-accent font-medium' : 'text-muted-foreground'}" aria-current={isGlobalMyTasksActive ? 'page' : undefined} onclick={closeMobileNavigation}>
                                 <UserRound class="size-4" aria-hidden="true" />
                                 Tugas saya
+                            </Link>
+                            <Link href={toUrl(notificationsIndex())} class="flex min-h-11 items-center justify-between gap-2.5 rounded-md px-2 text-sm hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring {isInboxActive ? 'bg-sidebar-accent font-medium text-sidebar-foreground' : 'text-muted-foreground'}" aria-current={isInboxActive ? 'page' : undefined} onclick={closeMobileNavigation}>
+                                <span class="flex min-w-0 items-center gap-2.5"><Notification class="size-4 shrink-0" aria-hidden="true" />Inbox</span>
+                                {#if unreadNotificationCount > 0}<span class="rounded-full bg-muted px-1.5 text-xs tabular-nums" aria-label={`${unreadNotificationCount} belum dibaca`}>{unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}</span>{/if}
                             </Link>
                             <Link href="/meetings" class="flex min-h-9 items-center gap-2.5 rounded-md px-2 text-sm hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring {url.currentUrl.startsWith('/meetings') ? 'bg-sidebar-accent font-medium' : 'text-muted-foreground'}" aria-current={url.currentUrl.startsWith('/meetings') ? 'page' : undefined} onclick={closeMobileNavigation}>
                                 <ClipboardList class="size-4" aria-hidden="true" />

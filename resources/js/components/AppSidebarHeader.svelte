@@ -147,7 +147,7 @@
                     </div>
                 {/if}
                 <div class="h-px bg-border" aria-hidden="true"></div>
-                <Link href={toUrl(notificationsIndex())} onclick={() => { notificationOpen = false; }} class="flex min-h-11 items-center justify-center px-4 text-sm font-medium text-primary hover:bg-muted/60 focus-visible:bg-muted/60">Lihat semua notifikasi</Link>
+                <Link href={toUrl(notificationsIndex())} onclick={() => { notificationOpen = false; }} class="flex min-h-11 items-center justify-center px-4 text-sm font-medium text-primary hover:bg-muted/60 focus-visible:bg-muted/60">Buka inbox</Link>
                 </div>
             {/if}
         </div>
