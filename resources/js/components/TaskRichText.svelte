@@ -351,6 +351,36 @@
     }
 
     function handleMentionKeydown(event: KeyboardEvent): boolean {
+        if (!mentionMenuOpen && editor && editor.state.selection.empty && (event.key === 'Backspace' || event.key === 'Delete')) {
+            const backwards = event.key === 'Backspace';
+            const position = editor.state.selection.from;
+            const adjacentNode = backwards ? editor.state.selection.$from.nodeBefore : editor.state.selection.$from.nodeAfter;
+            const isMention = (node: typeof adjacentNode): boolean => Boolean(node?.isText && node.marks.some((mark) => mark.type.name === 'taskMention'));
+            let from: number | undefined;
+            let to: number | undefined;
+
+            if (isMention(adjacentNode)) {
+                from = backwards ? position - adjacentNode!.nodeSize : position;
+                to = backwards ? position : position + adjacentNode!.nodeSize;
+            } else if (adjacentNode?.isText && adjacentNode.text === ' ') {
+                const mentionPosition = backwards ? position - adjacentNode.nodeSize : position + adjacentNode.nodeSize;
+                const mentionNode = backwards
+                    ? editor.state.doc.resolve(mentionPosition).nodeBefore
+                    : editor.state.doc.resolve(mentionPosition).nodeAfter;
+                if (isMention(mentionNode)) {
+                    from = backwards ? mentionPosition - mentionNode!.nodeSize : position;
+                    to = backwards ? position : mentionPosition + mentionNode!.nodeSize;
+                }
+            }
+
+            if (from !== undefined && to !== undefined) {
+                event.preventDefault();
+                editor.chain().focus().deleteRange({ from, to }).run();
+
+                return true;
+            }
+        }
+
         if (!mentionMenuOpen) return false;
 
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
